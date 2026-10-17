@@ -1,5 +1,5 @@
 [package]
-name = "deno-bindgen2-utils"
+name = "dodo-bindgen-utils"
 version.workspace = true
 edition.workspace = true
 description = "Contains utilities for interacting with rust data structures through FFI. Conditionally-compiled and embedded into the final shared library by the CLI tool"
@@ -7,4 +7,4 @@ repository.workspace = true
 license.workspace = true
 
 [dependencies]
-deno-bindgen2-macro.workspace = true
+dodo-bindgen-macros.workspace = true

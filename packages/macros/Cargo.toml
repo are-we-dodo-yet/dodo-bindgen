@@ -1,8 +1,8 @@
 [package]
-name = "deno-bindgen2-macro"
+name = "dodo-bindgen-macros"
 version.workspace = true
 edition.workspace = true
-description = "Macros for the `deno_bindgen2` crate"
+description = "Macros for the `dodo_bindgen` crate"
 repository.workspace = true
 license.workspace = true
 
@@ -10,7 +10,8 @@ license.workspace = true
 proc-macro = true
 
 [dependencies]
-deno-bindgen2-rust-ir.workspace = true
+dodo-bindgen-rust-ir.workspace = true
+
 dprint-plugin-typescript.workspace = true
 proc-macro2.workspace = true
 quote.workspace = true

@@ -1,18 +1,19 @@
 [package]
-name = "deno-bindgen2-cli"
+name = "dodo-bindgen-cli"
 version.workspace = true
 edition.workspace = true
-description = "A CLI tool for parsing rust source code and generating a close TypeScript equivalent. works with the `deno_bindgen2` crate"
+description = "A CLI tool for parsing rust source code and generating a close TypeScript equivalent. works with the `dodo_bindgen` crate"
 readme.workspace = true
 repository.workspace = true
 license.workspace = true
 
 [[bin]]
-name = "deno-bindgen2"
+name = "dodo-bindgen"
 path = "src/main.rs"
 
 [dependencies]
-deno-bindgen2-rust-ir.workspace = true
+dodo-bindgen-rust-ir.workspace = true
+dodo-bindgen-codegen.workspace = true
 
 clap.workspace = true
 inquire.workspace = true
@@ -22,4 +23,3 @@ quote.workspace = true
 dprint-plugin-typescript.workspace = true
 proc-macro2.workspace = true
 prettyplease.workspace = true
-deno-bindgen2-codegen.workspace = true

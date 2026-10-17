@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 use crate::util::*;
 use crate::{ClassDefs, FfiLib, FunctionDefs, RustTypeDefs, TsFormat, UserDefinedDefs};
-use deno_bindgen2_rust_ir::{File, Item, ItemMod};
+use dodo_bindgen_rust_ir::{File, Item, ItemMod};
 
 use super::class::ItemImplExt as _;
 use super::fn_::ItemFnExt as _;

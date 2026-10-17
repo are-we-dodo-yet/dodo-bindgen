@@ -2,7 +2,7 @@ use std::collections::BTreeSet;
 
 use crate::util::*;
 use crate::{ClassDefs, FfiInterface, FfiType, TsFormat, TsModule};
-use deno_bindgen2_rust_ir::{Type, TypeNumeric};
+use dodo_bindgen_rust_ir::{Type, TypeNumeric};
 use proc_macro2::TokenStream;
 use syn::Ident;
 
@@ -223,7 +223,7 @@ impl TypeExt for Type {
 #[cfg(test)]
 mod transform_tests {
     use super::*;
-    use deno_bindgen2_rust_ir::{dbg_assert, parse_quote};
+    use dodo_bindgen_rust_ir::{dbg_assert, parse_quote};
 
     macro_rules! unwrap_type {
         ($($tt:tt)*) => {{

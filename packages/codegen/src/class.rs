@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use crate::util::*;
 use crate::{FfiFunction, FfiType, TsMethod, TsModule};
-use deno_bindgen2_rust_ir::ItemImpl;
+use dodo_bindgen_rust_ir::ItemImpl;
 use proc_macro2::TokenStream;
 use syn::Ident;
 
@@ -73,7 +73,7 @@ impl ToTokens for ClassDefs {
 mod tests {
     use super::*;
     use crate::{TsFormat, TsModule};
-    use deno_bindgen2_rust_ir::{parse_quote, prettify};
+    use dodo_bindgen_rust_ir::{parse_quote, prettify};
 
     macro_rules! test_transform {
         ($($tt:tt)*) => {

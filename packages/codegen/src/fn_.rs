@@ -1,6 +1,6 @@
 use crate::util::*;
 use crate::{FfiFunction, RustType, TsModule};
-use deno_bindgen2_rust_ir::{Association, Attribute, ItemFn};
+use dodo_bindgen_rust_ir::{Association, Attribute, ItemFn};
 use proc_macro2::TokenStream;
 use syn::Ident;
 
@@ -248,7 +248,7 @@ impl ToTokens for FunctionDefs {
 mod print_tests {
     use super::*;
     use crate::{TsFormat, TsModule};
-    use deno_bindgen2_rust_ir::{parse_quote, prettify};
+    use dodo_bindgen_rust_ir::{parse_quote, prettify};
 
     macro_rules! test_transform {
         ($($tt:tt)*) => {

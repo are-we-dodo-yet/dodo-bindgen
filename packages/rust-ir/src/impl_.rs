@@ -355,7 +355,7 @@ impl ToTokens for ItemImpl {
         tokens.extend(quote! {
             #(#items)*
             const _: () = {
-                const fn assert_impl<T: deno_bindgen2::DenoBindgen>() {}
+                const fn assert_impl<T: dodo_bindgen::DenoBindgen>() {}
                 assert_impl::<#self_ty>();
             };
         });

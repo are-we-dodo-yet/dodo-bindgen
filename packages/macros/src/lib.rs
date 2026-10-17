@@ -1,4 +1,4 @@
-use deno_bindgen2_rust_ir::Marker;
+use dodo_bindgen_rust_ir::Marker;
 use proc_macro2::TokenStream;
 use quote::quote;
 use syn::Item;
@@ -24,13 +24,13 @@ macro_rules! diagnostic {
 
 fn deno_bindgen_i(input: proc_macro2::TokenStream) -> proc_macro2::TokenStream {
     let input = TokenStream::from(input);
-    let mut item: deno_bindgen2_rust_ir::Item = match syn::parse2(input.clone()) {
+    let mut item: dodo_bindgen_rust_ir::Item = match syn::parse2(input.clone()) {
         Ok(item) => item,
         Err(err) => return err.to_compile_error().into(),
     };
     item.transform();
     quote! {
-        #[cfg_attr(not(deno_bindgen), doc = "deno_bindgen")]
+        #[cfg_attr(not(dodo_bindgen), doc = "deno_bindgen")]
         #input
         #item
     }
@@ -40,14 +40,14 @@ fn deno_bindgen_i(input: proc_macro2::TokenStream) -> proc_macro2::TokenStream {
 fn non_blocking_i(input: proc_macro2::TokenStream) -> proc_macro2::TokenStream {
     let input = TokenStream::from(input);
     quote! {
-        #[cfg_attr(not(deno_bindgen), doc = "deno_bindgen_non_blocking")]
+        #[cfg_attr(not(dodo_bindgen), doc = "deno_bindgen_non_blocking")]
         #input
     }
     .into()
 }
 
 #[proc_macro_attribute]
-pub fn deno_bindgen(
+pub fn dodo_bindgen(
     _attr: proc_macro::TokenStream,
     input: proc_macro::TokenStream,
 ) -> proc_macro::TokenStream {

@@ -3,7 +3,7 @@ resolver = "2"
 members = [
     "packages/rust-ir",
     "packages/codegen",
-    "packages/macro",
+    "packages/macros",
     "packages/utils",
     "packages/core",
     "packages/cli",
@@ -22,11 +22,11 @@ license = "MIT"
 version = "1.0.2"
 
 [workspace.dependencies]
-deno-bindgen2 = { version = "1.0.2", path = "packages/core" }
-deno-bindgen2-rust-ir = { version = "1.0.2", path = "packages/rust-ir" }
-deno-bindgen2-codegen = { version = "1.0.2", path = "packages/codegen" }
-deno-bindgen2-macro = { version = "1.0.2", path = "packages/macro" }
-deno-bindgen2-utils = { version = "1.0.2", path = "packages/utils" }
+dodo-bindgen = { version = "1.0.2", path = "packages/core" }
+dodo-bindgen-rust-ir = { version = "1.0.2", path = "packages/rust-ir" }
+dodo-bindgen-codegen = { version = "1.0.2", path = "packages/codegen" }
+dodo-bindgen-macros = { version = "1.0.2", path = "packages/macros" }
+dodo-bindgen-utils = { version = "1.0.2", path = "packages/utils" }
 
 proc-macro2 = "1"
 quote = "1"

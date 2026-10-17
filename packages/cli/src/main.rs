@@ -1,7 +1,7 @@
 use std::io::Write;
 
-use deno_bindgen2_codegen::TsModule;
-use deno_bindgen2_rust_ir::File;
+use dodo_bindgen_codegen::TsModule;
+use dodo_bindgen_rust_ir::File;
 
 mod cargo;
 mod interface;

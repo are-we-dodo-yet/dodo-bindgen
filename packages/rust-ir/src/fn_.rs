@@ -63,15 +63,15 @@ impl ItemFn {
 
         // TODO: should extern functions be restricted?
 
-        if input.parse::<Option<Token![extern]>>()?.is_some() {
-            if let Some(abi) = input.parse::<Option<LitStr>>()? {
-                let abi_str = abi.value();
-                if abi_str != "C" {
-                    return Err(Error::new(
-                        abi.span(),
-                        "unsupported \"{abi_str}\" ABI type. replace with `extern \"C\"`, `extern`, or remove the `extern` keyword",
-                    ));
-                }
+        if input.parse::<Option<Token![extern]>>()?.is_some()
+            && let Some(abi) = input.parse::<Option<LitStr>>()?
+        {
+            let abi_str = abi.value();
+            if abi_str != "C" {
+                return Err(Error::new(
+                    abi.span(),
+                    "unsupported \"{abi_str}\" ABI type. replace with `extern \"C\"`, `extern`, or remove the `extern` keyword",
+                ));
             }
         }
         input.parse::<Token![fn]>()?;

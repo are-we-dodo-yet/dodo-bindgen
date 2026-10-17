@@ -142,7 +142,7 @@ impl ToTokens for ItemStruct {
         let self_ty = &self.ident;
         let ident = format_ident!("__{}__drop", self.ident);
         tokens.extend(quote! {
-            impl deno_bindgen2::DenoBindgen for #self_ty {}
+            impl dodo_bindgen::DenoBindgen for #self_ty {}
             #[unsafe(no_mangle)]
             extern "C" fn #ident (arg_0: *mut #self_ty) {
                 std::mem::drop(Box::from(arg_0));

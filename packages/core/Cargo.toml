@@ -1,15 +1,12 @@
 [package]
-name = "deno-bindgen2"
-version = "1.0.2"
+name = "dodo-bindgen"
+version.workspace = true
 edition.workspace = true
 description.workspace = true
 readme.workspace = true
 repository.workspace = true
 license.workspace = true
 
-[lib]
-path = "lib.rs"
-
 [dependencies]
-deno-bindgen2-macro.workspace = true
-deno-bindgen2-utils.workspace = true
+dodo-bindgen-macros.workspace = true
+dodo-bindgen-utils.workspace = true

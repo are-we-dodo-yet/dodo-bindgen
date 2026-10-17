@@ -1,15 +1,15 @@
 #![allow(unexpected_cfgs)]
 
-use deno_bindgen2_macro::deno_bindgen;
+use dodo_bindgen_macros::dodo_bindgen;
 
-mod deno_bindgen2 {
+mod dodo_bindgen {
     #[allow(dead_code)]
     pub(crate) trait DenoBindgen {}
 }
 
 struct Metadata;
-impl deno_bindgen2::DenoBindgen for Metadata {}
-#[deno_bindgen]
+impl dodo_bindgen::DenoBindgen for Metadata {}
+#[dodo_bindgen]
 impl Metadata {
     fn rust_version() -> *const u8 {
         concat!(env!("CARGO_PKG_RUST_VERSION"), "\0").as_ptr()
@@ -24,9 +24,9 @@ impl Metadata {
 
 #[allow(dead_code)]
 struct RustString;
-impl deno_bindgen2::DenoBindgen for RustString {}
-#[deno_bindgen]
-#[cfg(deno_bindgen_rust_string)]
+impl dodo_bindgen::DenoBindgen for RustString {}
+#[dodo_bindgen]
+#[cfg(dodo_bindgen_rust_string)]
 impl RustString {
     pub fn new() -> String {
         String::new()

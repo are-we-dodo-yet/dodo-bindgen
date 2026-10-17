@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 
 use clap::Parser;
-use deno_bindgen2_codegen::CodegenOpts;
+use dodo_bindgen_codegen::CodegenOpts;
 
 // interactive mode if no subcommand was passed
 

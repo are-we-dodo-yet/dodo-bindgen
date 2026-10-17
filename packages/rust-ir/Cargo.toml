@@ -1,5 +1,5 @@
 [package]
-name = "deno-bindgen2-rust-ir"
+name = "dodo-bindgen-rust-ir"
 version.workspace = true
 edition.workspace = true
 description = "Common library used by the deno-bindgen2 project. Contains mainly implmenentations for parsing and transforming Rust source code."

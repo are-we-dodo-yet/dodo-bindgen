@@ -106,8 +106,8 @@ checksum = "f2032f911046de80f0a198e0901378627c33f59ea0ac00e363d481118bd70a53"
 name = "bench"
 version = "1.0.2"
 dependencies = [
- "deno-bindgen2",
- "deno-bindgen2-rust-ir",
+ "dodo-bindgen",
+ "dodo-bindgen-rust-ir",
  "proc-macro2",
  "quote",
 ]
@@ -304,74 +304,10 @@ dependencies = [
 ]
 
 [[package]]
-name = "deno-bindgen2"
-version = "1.0.2"
-dependencies = [
- "deno-bindgen2-macro",
- "deno-bindgen2-utils",
-]
-
-[[package]]
-name = "deno-bindgen2-cli"
-version = "1.0.2"
-dependencies = [
- "cargo_metadata",
- "clap",
- "deno-bindgen2-codegen",
- "deno-bindgen2-rust-ir",
- "dprint-plugin-typescript",
- "inquire",
- "prettyplease",
- "proc-macro2",
- "quote",
- "syn 3.0.9",
-]
-
-[[package]]
-name = "deno-bindgen2-codegen"
-version = "1.0.2"
-dependencies = [
- "deno-bindgen2-rust-ir",
- "dprint-plugin-typescript",
- "prettyplease",
- "proc-macro2",
- "quote",
- "syn 3.0.9",
-]
-
-[[package]]
-name = "deno-bindgen2-macro"
-version = "1.0.2"
-dependencies = [
- "deno-bindgen2-rust-ir",
- "dprint-plugin-typescript",
- "proc-macro2",
- "quote",
- "syn 3.0.9",
-]
-
-[[package]]
-name = "deno-bindgen2-rust-ir"
-version = "1.0.2"
-dependencies = [
- "prettyplease",
- "proc-macro2",
- "quote",
- "syn 3.0.9",
-]
-
-[[package]]
 name = "deno-bindgen2-test"
 version = "0.1.0"
 dependencies = [
- "deno-bindgen2",
-]
-
-[[package]]
-name = "deno-bindgen2-utils"
-version = "1.0.2"
-dependencies = [
- "deno-bindgen2-macro",
+ "dodo-bindgen",
 ]
 
 [[package]]
@@ -383,6 +319,70 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 3.0.9",
+]
+
+[[package]]
+name = "dodo-bindgen"
+version = "1.0.2"
+dependencies = [
+ "dodo-bindgen-macros",
+ "dodo-bindgen-utils",
+]
+
+[[package]]
+name = "dodo-bindgen-cli"
+version = "1.0.2"
+dependencies = [
+ "cargo_metadata",
+ "clap",
+ "dodo-bindgen-codegen",
+ "dodo-bindgen-rust-ir",
+ "dprint-plugin-typescript",
+ "inquire",
+ "prettyplease",
+ "proc-macro2",
+ "quote",
+ "syn 3.0.9",
+]
+
+[[package]]
+name = "dodo-bindgen-codegen"
+version = "1.0.2"
+dependencies = [
+ "dodo-bindgen-rust-ir",
+ "dprint-plugin-typescript",
+ "prettyplease",
+ "proc-macro2",
+ "quote",
+ "syn 3.0.9",
+]
+
+[[package]]
+name = "dodo-bindgen-macros"
+version = "1.0.2"
+dependencies = [
+ "dodo-bindgen-rust-ir",
+ "dprint-plugin-typescript",
+ "proc-macro2",
+ "quote",
+ "syn 3.0.9",
+]
+
+[[package]]
+name = "dodo-bindgen-rust-ir"
+version = "1.0.2"
+dependencies = [
+ "prettyplease",
+ "proc-macro2",
+ "quote",
+ "syn 3.0.9",
+]
+
+[[package]]
+name = "dodo-bindgen-utils"
+version = "1.0.2"
+dependencies = [
+ "dodo-bindgen-macros",
 ]
 
 [[package]]
