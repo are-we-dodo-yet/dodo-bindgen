@@ -1,5 +1,5 @@
-use crate::rust::util::*;
-use crate::rust::{Attribute, Type};
+use crate::util::*;
+use crate::{Attribute, Type};
 
 /* -------------------------------------------------------------------------- */
 
@@ -7,15 +7,15 @@ use crate::rust::{Attribute, Type};
 
 #[derive(Clone, Debug)]
 pub struct ItemFn {
-    pub attr:    Attribute,
-    pub vis:     Visibility,
-    pub const_:  Option<Token![const]>,
+    pub attr: Attribute,
+    pub vis: Visibility,
+    pub const_: Option<Token![const]>,
     pub unsafe_: Option<Token![unsafe]>,
-    pub ident:   Ident,
-    pub inputs:  Vec<Type>,
-    pub output:  Type,
-    pub assoc:   Option<Association>,
-    pub block:   Block,
+    pub ident: Ident,
+    pub inputs: Vec<Type>,
+    pub output: Type,
+    pub assoc: Option<Association>,
+    pub block: Block,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -28,10 +28,10 @@ pub enum Association {
 
 #[derive(Clone, Debug, Default)]
 pub struct Block {
-    pub args:     Vec<Ident>,
+    pub args: Vec<Ident>,
     pub in_stmts: Vec<TokenStream>,
     pub out_stmt: Option<TokenStream>,
-    pub self_ty:  Option<Ident>,
+    pub self_ty: Option<Ident>,
 }
 
 // MARK: parse
@@ -69,7 +69,7 @@ impl ItemFn {
                 if abi_str != "C" {
                     return Err(Error::new(
                         abi.span(),
-                        "unsupported \"{abi_str}\" ABI type. replace with `extern \"C\"`, `extern`, or remove the `extern` keyword"
+                        "unsupported \"{abi_str}\" ABI type. replace with `extern \"C\"`, `extern`, or remove the `extern` keyword",
                     ));
                 }
             }
@@ -111,9 +111,10 @@ impl ItemFn {
         // [!TODO] rewrite this receiver parser
 
         if content.peek(Token![self])
-        || content.peek(Token![mut]) && content.peek2(Token![self])
-        || content.peek(Token![&]) && content.peek2(Token![self])
-        || content.peek(Token![&]) && content.peek2(Token![mut]) && content.peek3(Token![self]) {
+            || content.peek(Token![mut]) && content.peek2(Token![self])
+            || content.peek(Token![&]) && content.peek2(Token![self])
+            || content.peek(Token![&]) && content.peek2(Token![mut]) && content.peek3(Token![self])
+        {
             let ty = Type::parse(&content, self_ty)?;
             assoc = Some(match &ty {
                 Type::Ref(_) => Association::Instance,

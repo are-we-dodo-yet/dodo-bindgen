@@ -35,9 +35,6 @@ export const { symbols } = Deno.dlopen(path, {
 export const RUST_VERSION = Deno.UnsafePointerView.getCString(
     symbols.__Metadata__rust_version() as Deno.PointerObject
 );
-export const RUST_TOOLCHAIN = Deno.UnsafePointerView.getCString(
-    symbols.__Metadata__rust_toolchain() as Deno.PointerObject
-);
 export const LIB_NAME = Deno.UnsafePointerView.getCString(
     symbols.__Metadata__lib_name() as Deno.PointerObject
 );
@@ -47,7 +44,6 @@ export const LIB_VERSION = Deno.UnsafePointerView.getCString(
 
 Deno.test("test metadata", () => {
     console.log("rust version   : ", RUST_VERSION);
-    console.log("rust toolchain : ", RUST_TOOLCHAIN);
     console.log("lib name       : ", LIB_NAME);
     console.log("lib version    : ", LIB_VERSION);
 });

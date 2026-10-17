@@ -1,13 +1,13 @@
 [package]
 name = "bench"
-version = "0.1.0"
-edition = "2021"
+edition.workspace = true
+version.workspace = true
 
 [lib]
 crate-type = ["cdylib"]
 
 [dependencies]
 deno-bindgen2.workspace = true
-deno-bindgen2-common.workspace = true
+deno-bindgen2-rust-ir.workspace = true
 quote = "1"
 proc-macro2 = "1"

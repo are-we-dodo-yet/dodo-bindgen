@@ -8,8 +8,8 @@ pub use deno_bindgen2_utils::*;
 /// When overriding this trait, make sure to provide a drop implementation
 pub trait DenoBindgen {}
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub static DENO_BINDGEN_PKG_VERSION: &str = env!("CARGO_PKG_VERSION");
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub static DENO_BINDGEN_PKG_NAME: &str = env!("CARGO_PKG_NAME");

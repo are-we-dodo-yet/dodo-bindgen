@@ -1,4 +1,4 @@
-use crate::rust::util::*;
+use crate::util::*;
 
 /* ---------------------------------------------------------------------------- */
 
@@ -383,7 +383,10 @@ impl Type {
                     }));
                 } else if let Ok(expr) = content.parse::<Expr>() {
                     // [!TODO] use a tool like miri to evaluate constant expressions?
-                    return Err(Error::new(expr.span(), "unsupported expression\nnote: constant expressions cannot be evaluated. please provide an integer literal"));
+                    return Err(Error::new(
+                        expr.span(),
+                        "unsupported expression\nnote: constant expressions cannot be evaluated. please provide an integer literal",
+                    ));
                 } else {
                     return Err(content.error("expected integer literal"));
                 }

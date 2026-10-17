@@ -1,14 +1,13 @@
-use crate::rust::util::*;
-use crate::rust::Attribute;
+use crate::Attribute;
+use crate::util::*;
 
 // MARK: api
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct ItemStruct {
-    pub attr:  Attribute,
+    pub attr: Attribute,
     pub ident: Ident,
 }
-
 
 impl Parse for ItemStruct {
     fn parse(input: ParseStream) -> Result<Self> {
@@ -73,14 +72,17 @@ mod parse_tests {
 
     #[test]
     fn test_parse_struct() {
-        dbg_assert!(parse_quote!(ItemStruct, struct CustomType;), ItemStruct {
-            attr:  Attribute::default(),
-            ident: format_ident!("CustomType"),
-        });
+        dbg_assert!(
+            parse_quote!(ItemStruct, struct CustomType;),
+            ItemStruct {
+                attr: Attribute::default(),
+                ident: format_ident!("CustomType"),
+            }
+        );
         dbg_assert!(
             parse_quote!(ItemStruct, struct CustomType(bool);),
             ItemStruct {
-                attr:  Attribute::default(),
+                attr: Attribute::default(),
                 ident: format_ident!("CustomType"),
             }
         );
@@ -92,7 +94,7 @@ mod parse_tests {
                 }
             ),
             ItemStruct {
-                attr:  Attribute::default(),
+                attr: Attribute::default(),
                 ident: format_ident!("CustomType"),
             }
         );
@@ -104,7 +106,7 @@ mod parse_tests {
         dbg_assert!(
             parse_quote!(ItemStruct, struct CustomType<T>(T);),
             ItemStruct {
-                attr:  Attribute::default(),
+                attr: Attribute::default(),
                 ident: format_ident!("CustomType"),
             }
         );
@@ -124,7 +126,7 @@ mod parse_tests {
                 }
             ),
             ItemStruct {
-                attr:  Attribute::default(),
+                attr: Attribute::default(),
                 ident: format_ident!("CustomType"),
             }
         );

@@ -1,5 +1,5 @@
-use crate::rust::util::*;
-use crate::rust::{Attribute, ItemFn, ItemImpl, ItemMod, ItemStruct};
+use crate::util::*;
+use crate::{Attribute, ItemFn, ItemImpl, ItemMod, ItemStruct};
 
 /* -------------------------------------------------------------------------- */
 
@@ -58,7 +58,7 @@ impl Item {
                     if abi_str != "C" {
                         return Err(Error::new(
                             abi.span(),
-                            "unsupported \"{abi_str}\" ABI type. replace with `extern \"C\"`, `extern`, or remove the `extern` keyword"
+                            "unsupported \"{abi_str}\" ABI type. replace with `extern \"C\"`, `extern`, or remove the `extern` keyword",
                         ));
                     }
                 }

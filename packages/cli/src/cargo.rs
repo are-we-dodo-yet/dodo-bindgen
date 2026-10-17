@@ -194,7 +194,9 @@ impl Cargo {
 
                 dylib_path = path;
             } else {
-                panic!("failed to retrieve cargo build artifacts\nis your library set to the `cdylib` type?")
+                panic!(
+                    "failed to retrieve cargo build artifacts\nis your library set to the `cdylib` type?"
+                )
             }
         }
 

@@ -1,26 +1,10 @@
 use std::io::Write;
 
-use deno_bindgen2_common::File;
+use deno_bindgen2_codegen::TsModule;
+use deno_bindgen2_rust_ir::File;
 
 mod cargo;
 mod interface;
-
-mod deno {
-    mod class;
-    mod ffi;
-    mod file;
-    mod fn_;
-    mod ty;
-    mod util;
-    pub use class::ClassDefs;
-    pub use ffi::{FfiFunction, FfiInterface, FfiLib, FfiType};
-    pub use file::{CodegenOpts, TsModule};
-    pub use fn_::{FunctionDefs, TsMethod};
-    pub use ty::{RustType, RustTypeDefs, UserDefinedDefs};
-    pub use util::TsFormat;
-}
-
-pub use deno::{CodegenOpts, TsModule};
 
 use cargo::Cargo;
 

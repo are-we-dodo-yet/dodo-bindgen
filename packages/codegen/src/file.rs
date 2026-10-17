@@ -1,8 +1,8 @@
 use std::path::PathBuf;
 
-use crate::deno::util::*;
-use crate::deno::{ClassDefs, FfiLib, FunctionDefs, RustTypeDefs, TsFormat, UserDefinedDefs};
-use deno_bindgen2_common::rust::{File, Item, ItemMod};
+use crate::util::*;
+use crate::{ClassDefs, FfiLib, FunctionDefs, RustTypeDefs, TsFormat, UserDefinedDefs};
+use deno_bindgen2_rust_ir::{File, Item, ItemMod};
 
 use super::class::ItemImplExt as _;
 use super::fn_::ItemFnExt as _;

@@ -1,5 +1,5 @@
-use crate::rust::util::*;
-pub use crate::rust::{Attribute, Item};
+use crate::util::*;
+pub use crate::{Attribute, Item};
 
 /* -------------------------------------------------------------------------- */
 
@@ -7,7 +7,7 @@ pub use crate::rust::{Attribute, Item};
 
 #[derive(Clone, Debug)]
 pub struct ItemMod {
-    pub attr:  Attribute,
+    pub attr: Attribute,
     pub ident: Ident,
     pub items: Vec<Item>,
 }

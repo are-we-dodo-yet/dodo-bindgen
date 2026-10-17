@@ -1,8 +1,8 @@
 [package]
-name = "deno-bindgen2-common"
-version = "1.0.2"
+name = "deno-bindgen2-codegen"
+version.workspace = true
 edition.workspace = true
-description = "Common library used by the deno-bindgen2 project. Contains mainly implmenentations for parsing and transforming Rust source code."
+
 readme = "README.md"
 repository.workspace = true
 license.workspace = true
@@ -12,6 +12,7 @@ proc-macro2.workspace = true
 quote.workspace = true
 syn.workspace = true
 dprint-plugin-typescript.workspace = true
+deno-bindgen2-rust-ir.workspace = true
 
 [dev-dependencies]
 prettyplease.workspace = true

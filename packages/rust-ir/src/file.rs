@@ -1,5 +1,5 @@
-use crate::rust::util::*;
-use crate::rust::{Attribute, Item};
+use crate::util::*;
+use crate::{Attribute, Item};
 
 /* -------------------------------------------------------------------------- */
 
@@ -7,7 +7,7 @@ use crate::rust::{Attribute, Item};
 
 #[derive(Clone, Debug)]
 pub struct File {
-    pub attr:  Attribute,
+    pub attr: Attribute,
     pub items: Vec<Item>,
 }
 

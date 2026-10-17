@@ -1,5 +1,5 @@
-use crate::rust::util::*;
-use crate::rust::{Attribute, ItemFn};
+use crate::util::*;
+use crate::{Attribute, ItemFn};
 
 /* -------------------------------------------------------------------------- */
 
@@ -7,10 +7,10 @@ use crate::rust::{Attribute, ItemFn};
 
 #[derive(Clone, Debug)]
 pub struct ItemImpl {
-    pub attr:    Attribute,
+    pub attr: Attribute,
     pub unsafe_: Option<Token![unsafe]>,
     pub self_ty: Ident,
-    pub items:   Vec<ItemFn>,
+    pub items: Vec<ItemFn>,
 }
 
 // MARK: parse
@@ -68,7 +68,7 @@ impl ItemImpl {
         if let Some(path_sep) = path_sep {
             return Err(Error::new(
                 path_sep.span(),
-                "unsupported type path: only bare identifiers are supported with no path segments `::` nor type arguments. bring the type into scope with a `use` statement"
+                "unsupported type path: only bare identifiers are supported with no path segments `::` nor type arguments. bring the type into scope with a `use` statement",
             ));
         }
 

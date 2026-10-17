@@ -1,8 +1,8 @@
 use std::collections::BTreeMap;
 
-use crate::deno::util::*;
-use crate::deno::{FfiFunction, FfiType, TsMethod, TsModule};
-use deno_bindgen2_common::rust::ItemImpl;
+use crate::util::*;
+use crate::{FfiFunction, FfiType, TsMethod, TsModule};
+use deno_bindgen2_rust_ir::ItemImpl;
 use proc_macro2::TokenStream;
 use syn::Ident;
 
@@ -72,8 +72,8 @@ impl ToTokens for ClassDefs {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::deno::{TsFormat, TsModule};
-    use deno_bindgen2_common::{parse_quote, prettify};
+    use crate::{TsFormat, TsModule};
+    use deno_bindgen2_rust_ir::{parse_quote, prettify};
 
     macro_rules! test_transform {
         ($($tt:tt)*) => {

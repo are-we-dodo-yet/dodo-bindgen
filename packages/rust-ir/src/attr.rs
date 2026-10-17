@@ -1,5 +1,5 @@
-use crate::rust::util::*;
-use crate::rust::Item;
+use crate::util::*;
+use crate::Item;
 
 /* -------------------------------------------------------------------------- */
 

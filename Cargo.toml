@@ -1,7 +1,8 @@
 [workspace]
 resolver = "2"
 members = [
-    "packages/common",
+    "packages/rust-ir",
+    "packages/codegen",
     "packages/macro",
     "packages/utils",
     "packages/core",
@@ -13,15 +14,17 @@ members = [
 exclude = ["packages/test"]
 
 [workspace.package]
-edition = "2021"
+edition = "2024"
 description = "An FFI bindings generator for Deno"
 readme = "README.md"
 repository = "https://github.com/kzha0/deno-bindgen2/"
 license = "MIT"
+version = "1.0.2"
 
 [workspace.dependencies]
 deno-bindgen2 = { version = "1.0.2", path = "packages/core" }
-deno-bindgen2-common = { version = "1.0.2", path = "packages/common" }
+deno-bindgen2-rust-ir = { version = "1.0.2", path = "packages/rust-ir" }
+deno-bindgen2-codegen = { version = "1.0.2", path = "packages/codegen" }
 deno-bindgen2-macro = { version = "1.0.2", path = "packages/macro" }
 deno-bindgen2-utils = { version = "1.0.2", path = "packages/utils" }
 

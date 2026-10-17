@@ -1,6 +1,6 @@
-use crate::deno::util::*;
-use crate::deno::{FfiFunction, RustType, TsModule};
-use deno_bindgen2_common::rust::{Association, Attribute, ItemFn};
+use crate::util::*;
+use crate::{FfiFunction, RustType, TsModule};
+use deno_bindgen2_rust_ir::{Association, Attribute, ItemFn};
 use proc_macro2::TokenStream;
 use syn::Ident;
 
@@ -84,12 +84,12 @@ impl FunctionDefs {
 impl TsMethod {
     pub fn print(&self) -> TokenStream {
         let TsMethod {
-            ref ident,
-            ref inputs,
-            ref output,
-            ref assoc,
-            ref ffi_ident,
-            ref self_ty,
+            ident,
+            inputs,
+            output,
+            assoc,
+            ffi_ident,
+            self_ty,
             ..
         } = self;
 
@@ -247,8 +247,8 @@ impl ToTokens for FunctionDefs {
 #[cfg(test)]
 mod print_tests {
     use super::*;
-    use crate::deno::{TsFormat, TsModule};
-    use deno_bindgen2_common::{parse_quote, prettify};
+    use crate::{TsFormat, TsModule};
+    use deno_bindgen2_rust_ir::{parse_quote, prettify};
 
     macro_rules! test_transform {
         ($($tt:tt)*) => {

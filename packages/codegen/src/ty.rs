@@ -1,8 +1,8 @@
 use std::collections::BTreeSet;
 
-use crate::deno::util::*;
-use crate::deno::{ClassDefs, FfiInterface, FfiType, TsFormat, TsModule};
-use deno_bindgen2_common::rust::{Type, TypeNumeric};
+use crate::util::*;
+use crate::{ClassDefs, FfiInterface, FfiType, TsFormat, TsModule};
+use deno_bindgen2_rust_ir::{Type, TypeNumeric};
 use proc_macro2::TokenStream;
 use syn::Ident;
 
@@ -223,7 +223,7 @@ impl TypeExt for Type {
 #[cfg(test)]
 mod transform_tests {
     use super::*;
-    use deno_bindgen2_common::{dbg_assert, parse_quote};
+    use deno_bindgen2_rust_ir::{dbg_assert, parse_quote};
 
     macro_rules! unwrap_type {
         ($($tt:tt)*) => {{
@@ -591,7 +591,7 @@ impl RustTypeDefs {
 #[cfg(test)]
 mod print_tests {
     use super::*;
-    use crate::deno::{FfiLib, TsFormat};
+    use crate::{FfiLib, TsFormat};
 
     #[test]
     fn test_include_str() {
