@@ -2,34 +2,37 @@ use std::path::PathBuf;
 
 use crate::deno::util::*;
 use crate::deno::{ClassDefs, FfiLib, FunctionDefs, RustTypeDefs, TsFormat, UserDefinedDefs};
-use crate::rust::{File, Item, ItemMod};
+use deno_bindgen2_common::rust::{File, Item, ItemMod};
+
+use super::class::ItemImplExt as _;
+use super::fn_::ItemFnExt as _;
 
 /* -------------------------------------------------------------------------- */
 
 #[derive(Clone, Debug)]
 pub struct CodegenOpts {
-    pub file_name:  String,
+    pub file_name: String,
     pub dylib_path: String,
-    pub lazy:       bool,
+    pub lazy: bool,
     /// If false, uses the opaque representations of rust types with no method
     /// to interface with rust data structures
     ///
     /// If true, uses the extended rust types with methods for interfacing
     /// with rust data structures, but embeds the ffi symbols on the same dylib
-    pub extended:   bool,
+    pub extended: bool,
     /// If provided, writes the extended rust types on a  separate
     /// file and uses the dylib from this path for the typescript representation
     /// of the extended rust types. Incompatible with `inline=true`
-    pub embedded:   Option<PathBuf>,
+    pub embedded: Option<PathBuf>,
 }
 
 #[derive(Clone, Debug, Default)]
 pub struct TsModule {
-    pub ffi_lib:    FfiLib, // symbol definitions
-    pub type_defs:  RustTypeDefs, /* import statements or type definitions if `inline = true`.
-                             * links to standard types */
-    pub user_defs:  UserDefinedDefs,
-    pub functions:  FunctionDefs,
+    pub ffi_lib: FfiLib, // symbol definitions
+    pub type_defs: RustTypeDefs, /* import statements or type definitions if `inline = true`.
+                          * links to standard types */
+    pub user_defs: UserDefinedDefs,
+    pub functions: FunctionDefs,
     pub class_defs: ClassDefs,
 }
 
@@ -110,7 +113,6 @@ impl TsModule {
             class_defs,
             ..
         } = self;
-
 
         self.type_defs.extended = opts.extended;
 

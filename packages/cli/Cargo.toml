@@ -12,8 +12,13 @@ name = "deno-bindgen2"
 path = "src/main.rs"
 
 [dependencies]
-deno-bindgen2-common = { workspace = true, features = ["cli"]}
+deno-bindgen2-common.workspace = true
 
 clap.workspace = true
 inquire.workspace = true
 cargo_metadata.workspace = true
+syn.workspace = true
+quote.workspace = true
+dprint-plugin-typescript.workspace = true
+proc-macro2.workspace = true
+prettyplease.workspace = true

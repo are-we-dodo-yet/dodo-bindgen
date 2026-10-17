@@ -2,7 +2,9 @@ use std::collections::BTreeSet;
 
 use crate::deno::util::*;
 use crate::deno::{ClassDefs, FfiInterface, FfiType, TsFormat, TsModule};
-use crate::rust::{Type, TypeNumeric};
+use deno_bindgen2_common::rust::{Type, TypeNumeric};
+use proc_macro2::TokenStream;
+use syn::Ident;
 
 /* -------------------------------------------------------------------------- */
 
@@ -49,14 +51,17 @@ pub enum RustType {
 
 // MARK:  transform
 
-impl Type {
-    pub fn unwrap(self, module: &mut TsModule) -> (FfiType, RustType) {
+pub trait TypeExt {
+    fn unwrap(self, module: &mut TsModule) -> (FfiType, RustType);
+}
+
+impl TypeExt for Type {
+    fn unwrap(self, module: &mut TsModule) -> (FfiType, RustType) {
         let TsModule {
             type_defs,
             user_defs,
             ..
         } = module;
-
 
         fn match_str_or_slice(
             elem: Box<Type>,
@@ -141,69 +146,72 @@ impl Type {
                     RustType::FnPtr(type_bare_fn.to_token_stream().to_string()),
                 )
             },
-            rest => (FfiType::Pointer, match rest {
-                Type::Ptr(elem) => match_str_or_slice(elem, module, &|elem, module| {
-                    module.type_defs.insert(RustTypeList::Ptr);
-                    let elem = Box::new(elem.unwrap(module).1);
-                    RustType::Ptr(elem)
-                }),
-                Type::PtrMut(elem) => match_str_or_slice(elem, module, &|elem, module| {
-                    module.type_defs.insert(RustTypeList::PtrMut);
-                    let elem = Box::new(elem.unwrap(module).1);
-                    RustType::PtrMut(elem)
-                }),
-                Type::Ref(elem) => match_str_or_slice(elem, module, &|elem, module| {
-                    module.type_defs.insert(RustTypeList::Ref);
-                    let elem = Box::new(elem.unwrap(module).1);
-                    RustType::Ref(elem)
-                }),
-                Type::RefMut(elem) => match_str_or_slice(elem, module, &|elem, module| {
-                    module.type_defs.insert(RustTypeList::RefMut);
-                    let elem = Box::new(elem.unwrap(module).1);
-                    RustType::RefMut(elem)
-                }),
-                Type::Box(elem) => match_str_or_slice(elem, module, &|elem, module| {
-                    module.type_defs.insert(RustTypeList::Box);
-                    RustType::Box(Box::new(elem.unwrap(module).1))
-                }),
-                Type::Str => {
-                    type_defs.insert(RustTypeList::Str);
-                    RustType::Str
+            rest => (
+                FfiType::Pointer,
+                match rest {
+                    Type::Ptr(elem) => match_str_or_slice(elem, module, &|elem, module| {
+                        module.type_defs.insert(RustTypeList::Ptr);
+                        let elem = Box::new(elem.unwrap(module).1);
+                        RustType::Ptr(elem)
+                    }),
+                    Type::PtrMut(elem) => match_str_or_slice(elem, module, &|elem, module| {
+                        module.type_defs.insert(RustTypeList::PtrMut);
+                        let elem = Box::new(elem.unwrap(module).1);
+                        RustType::PtrMut(elem)
+                    }),
+                    Type::Ref(elem) => match_str_or_slice(elem, module, &|elem, module| {
+                        module.type_defs.insert(RustTypeList::Ref);
+                        let elem = Box::new(elem.unwrap(module).1);
+                        RustType::Ref(elem)
+                    }),
+                    Type::RefMut(elem) => match_str_or_slice(elem, module, &|elem, module| {
+                        module.type_defs.insert(RustTypeList::RefMut);
+                        let elem = Box::new(elem.unwrap(module).1);
+                        RustType::RefMut(elem)
+                    }),
+                    Type::Box(elem) => match_str_or_slice(elem, module, &|elem, module| {
+                        module.type_defs.insert(RustTypeList::Box);
+                        RustType::Box(Box::new(elem.unwrap(module).1))
+                    }),
+                    Type::Str => {
+                        type_defs.insert(RustTypeList::Str);
+                        RustType::Str
+                    },
+                    Type::String => {
+                        type_defs.insert(RustTypeList::String);
+                        RustType::String
+                    },
+                    Type::Slice(elem) => {
+                        type_defs.insert(RustTypeList::Slice);
+                        RustType::Slice(Box::new(elem.unwrap(module).1))
+                    },
+                    Type::Array(_) => {
+                        type_defs.insert(RustTypeList::Unsupported);
+                        RustType::Unsupported
+                    },
+                    Type::Vec(elem) => {
+                        type_defs.insert(RustTypeList::Vec);
+                        RustType::Vec(Box::new(elem.unwrap(module).1))
+                    },
+                    Type::UserDefined(ident) => {
+                        user_defs.insert(ident.clone());
+                        RustType::UserDefined(ident)
+                    },
+                    Type::Tuple(elems) => {
+                        type_defs.insert(RustTypeList::Tuple);
+                        let mut tup_elems = Vec::new();
+                        for elem in elems {
+                            tup_elems.push(elem.unwrap(module).1);
+                        }
+                        RustType::Tuple(tup_elems)
+                    },
+                    Type::Unsupported(_) => {
+                        type_defs.insert(RustTypeList::Unsupported);
+                        RustType::Unsupported
+                    },
+                    _ => unreachable!(),
                 },
-                Type::String => {
-                    type_defs.insert(RustTypeList::String);
-                    RustType::String
-                },
-                Type::Slice(elem) => {
-                    type_defs.insert(RustTypeList::Slice);
-                    RustType::Slice(Box::new(elem.unwrap(module).1))
-                },
-                Type::Array(_) => {
-                    type_defs.insert(RustTypeList::Unsupported);
-                    RustType::Unsupported
-                },
-                Type::Vec(elem) => {
-                    type_defs.insert(RustTypeList::Vec);
-                    RustType::Vec(Box::new(elem.unwrap(module).1))
-                },
-                Type::UserDefined(ident) => {
-                    user_defs.insert(ident.clone());
-                    RustType::UserDefined(ident)
-                },
-                Type::Tuple(elems) => {
-                    type_defs.insert(RustTypeList::Tuple);
-                    let mut tup_elems = Vec::new();
-                    for elem in elems {
-                        tup_elems.push(elem.unwrap(module).1);
-                    }
-                    RustType::Tuple(tup_elems)
-                },
-                Type::Unsupported(_) => {
-                    type_defs.insert(RustTypeList::Unsupported);
-                    RustType::Unsupported
-                },
-                _ => unreachable!(),
-            }),
+            ),
         }
     }
 }
@@ -215,7 +223,7 @@ impl Type {
 #[cfg(test)]
 mod transform_tests {
     use super::*;
-    use crate::{dbg_assert, parse_quote};
+    use deno_bindgen2_common::{dbg_assert, parse_quote};
 
     macro_rules! unwrap_type {
         ($($tt:tt)*) => {{
@@ -314,7 +322,7 @@ impl UserDefinedDefs {
     pub fn dedup(&mut self, class_defs: &ClassDefs) {
         class_defs.store.keys().for_each(|class_name| {
             self.store
-                .extract_if(|user_defined| *user_defined == *class_name)
+                .extract_if(.., |user_defined| *user_defined == *class_name)
                 .for_each(drop);
         });
     }
@@ -459,7 +467,7 @@ impl<'a> FileStr<'a> {
 /// of the generated ffi library to prevent accidental misuse of the API
 #[derive(Clone, Debug, Default)]
 pub struct RustTypeDefs {
-    store:        BTreeSet<RustTypeList>,
+    store: BTreeSet<RustTypeList>,
     /// Whether to use the extended variants of the rust type declarations which
     /// include methods for interacting with the underlying rust data structure
     ///
@@ -477,10 +485,10 @@ impl RustTypeDefs {
 impl RustTypeDefs {
     /// Print rust types inline
     pub fn print_inline(&self) -> (String, FfiInterface) {
-        const CONTENT_START: &'static str = "// <!-- deno-bindgen2-content-start -->\n";
-        const CONTENT_END: &'static str = "// <!-- deno-bindgen2-content-end -->\n";
-        const ALT_START: &'static str = "// <!-- deno-bindgen2-alt-type-start -->\n";
-        const ALT_END: &'static str = "// <!-- deno-bindgen2-alt-type-end -->\n";
+        const CONTENT_START: &str = "// <!-- deno-bindgen2-content-start -->\n";
+        const CONTENT_END: &str = "// <!-- deno-bindgen2-content-end -->\n";
+        const ALT_START: &str = "// <!-- deno-bindgen2-alt-type-start -->\n";
+        const ALT_END: &str = "// <!-- deno-bindgen2-alt-type-end -->\n";
 
         let util_file = include_str!("../ts/util.ts");
         let core_file = include_str!("../ts/core.ts");
@@ -586,7 +594,6 @@ mod print_tests {
     use crate::deno::{FfiLib, TsFormat};
 
     #[test]
-    #[cfg(feature = "cli")]
     fn test_include_str() {
         let type_defs = RustTypeDefs::default();
         let (module, _) = type_defs.print_inline();
@@ -594,11 +601,9 @@ mod print_tests {
     }
 
     #[test]
-    #[cfg(feature = "cli")]
     fn test_print() {}
 
     #[test]
-    #[cfg(feature = "cli")]
     fn print_type_def() {
         let mut type_defs = RustTypeDefs::default();
         type_defs.extended = true;

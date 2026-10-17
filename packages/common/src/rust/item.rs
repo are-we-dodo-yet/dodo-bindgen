@@ -88,15 +88,15 @@ impl Item {
             return Ok(Self::Struct(ItemStruct::parse_remaining(input, attr)?));
         }
 
-        if cfg!(not(feature = "macro")) {
-            let fork = input.fork();
-            let unsafe_ = fork.parse::<Option<Token![unsafe]>>();
-            let mod_ = fork.parse::<Token![mod]>();
-            if unsafe_.is_ok() && mod_.is_ok() {
-                input.advance_to(&fork);
-                return Ok(Self::Mod(ItemMod::parse_remaining(input, attr, filtered)?));
-            }
+        // if cfg!(not(feature = "macro")) {
+        let fork = input.fork();
+        let unsafe_ = fork.parse::<Option<Token![unsafe]>>();
+        let mod_ = fork.parse::<Token![mod]>();
+        if unsafe_.is_ok() && mod_.is_ok() {
+            input.advance_to(&fork);
+            return Ok(Self::Mod(ItemMod::parse_remaining(input, attr, filtered)?));
         }
+        // }
 
         Err(input.error("failed to parse item: expected `fn`, `impl`"))
     }

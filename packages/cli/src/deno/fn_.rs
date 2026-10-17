@@ -1,6 +1,10 @@
 use crate::deno::util::*;
 use crate::deno::{FfiFunction, RustType, TsModule};
-use crate::rust::{Association, Attribute, ItemFn};
+use deno_bindgen2_common::rust::{Association, Attribute, ItemFn};
+use proc_macro2::TokenStream;
+use syn::Ident;
+
+use super::ty::TypeExt as _;
 
 #[derive(Clone, Debug, Default)]
 pub struct FunctionDefs {
@@ -9,21 +13,25 @@ pub struct FunctionDefs {
 
 #[derive(Clone, Debug)]
 pub struct TsMethod {
-    pub attr:      Attribute,
-    pub ident:     Ident,
-    pub inputs:    Vec<RustType>,
-    pub output:    RustType,
-    pub assoc:     Option<Association>,
+    pub attr: Attribute,
+    pub ident: Ident,
+    pub inputs: Vec<RustType>,
+    pub output: RustType,
+    pub assoc: Option<Association>,
     pub ffi_ident: Ident,
-    pub self_ty:   Option<Ident>,
+    pub self_ty: Option<Ident>,
 }
 
 /* -------------------------------------------------------------------------- */
 
 // MARK: transform
 
-impl ItemFn {
-    pub fn unwrap(self, module: &mut TsModule) -> TsMethod {
+pub trait ItemFnExt {
+    fn unwrap(self, module: &mut TsModule) -> TsMethod;
+}
+
+impl ItemFnExt for ItemFn {
+    fn unwrap(self, module: &mut TsModule) -> TsMethod {
         // transform types
 
         let mut ffi_inputs = Vec::new();
@@ -45,9 +53,9 @@ impl ItemFn {
 
         // code generation
         module.ffi_lib.interface.push_fn(FfiFunction {
-            ident:        ffi_ident.clone(),
-            inputs:       ffi_inputs,
-            output:       ffi_output,
+            ident: ffi_ident.clone(),
+            inputs: ffi_inputs,
+            output: ffi_output,
             non_blocking: self.attr.has_non_blocking(),
         });
 
@@ -85,11 +93,7 @@ impl TsMethod {
             ..
         } = self;
 
-        let inputs: Vec<&RustType> = inputs
-            .iter()
-            .filter(|ty| if **ty == RustType::Void { false } else { true })
-            .collect();
-
+        let inputs: Vec<&RustType> = inputs.iter().filter(|ty| **ty != RustType::Void).collect();
 
         let mut fn_args = Vec::new();
         let mut call_args = Vec::new();
@@ -244,7 +248,7 @@ impl ToTokens for FunctionDefs {
 mod print_tests {
     use super::*;
     use crate::deno::{TsFormat, TsModule};
-    use crate::{parse_quote, prettify};
+    use deno_bindgen2_common::{parse_quote, prettify};
 
     macro_rules! test_transform {
         ($($tt:tt)*) => {
@@ -269,7 +273,6 @@ mod print_tests {
     }
 
     #[test]
-    #[cfg(feature = "cli")]
     fn test_empty() {
         test_transform!(
             fn test_fn() {}
@@ -277,7 +280,6 @@ mod print_tests {
     }
 
     #[test]
-    #[cfg(feature = "cli")]
     fn test_u8() {
         test_transform!(
             fn test_fn(arg0: u8) {}
@@ -285,7 +287,6 @@ mod print_tests {
     }
 
     #[test]
-    #[cfg(feature = "cli")]
     fn test_return() {
         test_transform!(
             fn test_fn(arg0: u8) -> u8 {}
@@ -293,7 +294,6 @@ mod print_tests {
     }
 
     #[test]
-    #[cfg(feature = "cli")]
     fn test_many_args() {
         test_transform!(
             fn test_fn(arg0: &mut [u8], arg1: &str, arg2: Box<CustomType>, arg3: Vec<String>) {}

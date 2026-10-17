@@ -20,37 +20,6 @@ pub enum Marker {
                   * useful for implementing internal methods */
 }
 
-// TODO: move from doc attributes to inert attributes
-// support custom inert attributes rfc
-// https://github.com/rust-lang/rust/issues/66079
-
-#[cfg(feature = "macro")]
-impl Marker {
-    pub fn deno_bindgen(input: proc_macro2::TokenStream) -> proc_macro2::TokenStream {
-        let input = TokenStream::from(input);
-        let mut item: Item = match syn::parse2(input.clone()) {
-            Ok(item) => item,
-            Err(err) => return err.to_compile_error().into(),
-        };
-        item.transform();
-        quote! {
-            #[cfg_attr(not(deno_bindgen), doc = "deno_bindgen")]
-            #input
-            #item
-        }
-        .into()
-    }
-
-    pub fn non_blocking(input: proc_macro::TokenStream) -> proc_macro::TokenStream {
-        let input = TokenStream::from(input);
-        quote! {
-            #[cfg_attr(not(deno_bindgen), doc = "deno_bindgen_non_blocking")]
-            #input
-        }
-        .into()
-    }
-}
-
 /* -------------------------------------------------------------------------- */
 
 // MARK: meta
@@ -117,7 +86,7 @@ impl Parse for Meta {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Attribute {
     pub markers: Vec<Marker>,
-    pub meta:    Vec<Meta>,
+    pub meta: Vec<Meta>,
     // pub doc: Vec<String>, // [!TODO] support for documentation in code, with auto-generated docs
     // by the tool
 }

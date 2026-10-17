@@ -6,7 +6,9 @@ members = [
     "packages/utils",
     "packages/core",
     "packages/cli",
-    "packages/bench"
+    "packages/bench",
+
+    "example",
 ]
 exclude = ["packages/test"]
 
@@ -25,10 +27,15 @@ deno-bindgen2-utils = { version = "1.0.2", path = "packages/utils" }
 
 proc-macro2 = "1"
 quote = "1"
-syn = { version = "2", features = ["full", "extra-traits", "parsing", "visit", "visit-mut"] }
-deno_ast = "0.45.1"
-dprint-plugin-typescript = "0.93.4"
-prettyplease = "0.2"
+syn = { version = "3", features = [
+    "full",
+    "extra-traits",
+    "parsing",
+    "visit",
+    "visit-mut",
+] }
+dprint-plugin-typescript = { git = "https://github.com/are-we-dodo-yet/dprint-plugin-typescript", branch = "push-lmrnoqpvpyvm" }
+prettyplease = "0.3"
 
 clap = { version = "4.5", features = ["derive"] }
 inquire = "0.7.5"

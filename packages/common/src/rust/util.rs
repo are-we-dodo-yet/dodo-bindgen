@@ -13,9 +13,6 @@ pub use syn::{
 
 #[allow(unused_imports)]
 pub use crate::{dbg_assert, dbg_quote, parse_quote};
-#[cfg(feature = "macro")]
-#[allow(unused_imports)]
-pub use crate::{diag_warning, diagnostic};
 
 #[macro_export]
 macro_rules! parse_quote {
@@ -46,24 +43,5 @@ macro_rules! dbg_assert {
     ( $actual:expr, $expected:expr  ) => {
         dbg!(&$actual);
         assert_eq!($actual, $expected)
-    };
-}
-
-#[cfg(feature = "macro")]
-#[macro_export]
-macro_rules! diag_warning {
-    ( $span:ident, $( $rest:tt )+ ) => {
-        $crate::diagnostic!($span, proc_macro::Level::Warning, $( $rest )*)
-    };
-}
-#[cfg(feature = "macro")]
-#[macro_export]
-macro_rules! diagnostic {
-    ( $span:ident, $level:expr, $msg:expr ) => {
-        proc_macro::Diagnostic::spanned(syn::spanned::Spanned::span(&$span).unwrap(), $level, $msg)
-    };
-
-    ( $span:ident, $level:expr, $fmt:expr, $( $args:expr ),+ ) => {
-        proc_macro::Diagnostic::spanned(syn::spanned::Spanned::span(&$span).unwrap(), $level, format!($fmt, $( $args ),*)).emit()
     };
 }

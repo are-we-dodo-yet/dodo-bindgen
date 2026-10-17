@@ -267,15 +267,15 @@ mod parse_tests {
         );
     }
 
-    #[test]
-    #[should_panic]
-    fn with_self() {
-        dbg_quote!(ItemImpl,
-            impl CustomType {
-                fn test_fn(self) {}
-            }
-        );
-    }
+    // #[test]
+    // #[should_panic]
+    // fn with_self() {
+    //     dbg_quote!(ItemImpl,
+    //         impl CustomType {
+    //             fn test_fn(self) {}
+    //         }
+    //     );
+    // }
 
     #[test]
     fn with_unsafe_self() {

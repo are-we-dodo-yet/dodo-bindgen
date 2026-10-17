@@ -2,7 +2,11 @@ use std::collections::BTreeMap;
 
 use crate::deno::util::*;
 use crate::deno::{FfiFunction, FfiType, TsMethod, TsModule};
-use crate::rust::ItemImpl;
+use deno_bindgen2_common::rust::ItemImpl;
+use proc_macro2::TokenStream;
+use syn::Ident;
+
+use super::fn_::ItemFnExt as _;
 
 #[derive(Clone, Debug)]
 pub struct TsClass {
@@ -14,8 +18,12 @@ pub struct ClassDefs {
     pub store: BTreeMap<Ident, TsClass>,
 }
 
-impl ItemImpl {
-    pub fn unwrap(self, module: &mut TsModule) {
+pub trait ItemImplExt {
+    fn unwrap(self, module: &mut TsModule);
+}
+
+impl ItemImplExt for ItemImpl {
+    fn unwrap(self, module: &mut TsModule) {
         let mut methods = Vec::new();
         for item in self.items {
             let method = item.unwrap(module);
@@ -26,9 +34,9 @@ impl ItemImpl {
             ts_class.methods.append(&mut methods);
         } else {
             module.ffi_lib.interface.push_fn(FfiFunction {
-                ident:        format_ident!("__{}__drop", &self.self_ty.to_string()),
-                inputs:       vec![FfiType::Pointer],
-                output:       FfiType::Void,
+                ident: format_ident!("__{}__drop", &self.self_ty.to_string()),
+                inputs: vec![FfiType::Pointer],
+                output: FfiType::Void,
                 non_blocking: false,
             });
             module
@@ -65,7 +73,7 @@ impl ToTokens for ClassDefs {
 mod tests {
     use super::*;
     use crate::deno::{TsFormat, TsModule};
-    use crate::{parse_quote, prettify};
+    use deno_bindgen2_common::{parse_quote, prettify};
 
     macro_rules! test_transform {
         ($($tt:tt)*) => {
@@ -88,9 +96,7 @@ mod tests {
         };
     }
 
-
     #[test]
-    #[cfg(feature = "cli")]
     fn test_print() {
         test_transform!(
             impl CustomType {

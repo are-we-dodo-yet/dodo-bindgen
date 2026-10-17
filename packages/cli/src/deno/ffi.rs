@@ -1,3 +1,6 @@
+use proc_macro2::TokenStream;
+use syn::Ident;
+
 use crate::deno::util::*;
 
 /* -------------------------------------------------------------------------- */
@@ -30,9 +33,9 @@ pub enum FfiType {
 // https://docs.deno.com/api/deno/~/Deno.ForeignFunction
 #[derive(Clone, Debug, PartialEq)]
 pub struct FfiFunction {
-    pub ident:        Ident,
-    pub inputs:       Vec<FfiType>,
-    pub output:       FfiType,
+    pub ident: Ident,
+    pub inputs: Vec<FfiType>,
+    pub output: FfiType,
     pub non_blocking: bool, /* [!ISSUE] how to prevent data races and enforce integrity
                              * pub optional:     bool, */
 }
@@ -60,10 +63,10 @@ impl FfiInterface {
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct FfiLib {
-    pub interface:  FfiInterface,
+    pub interface: FfiInterface,
     pub dylib_path: String,
-    pub lazy:       bool,
-    pub export:     bool,
+    pub lazy: bool,
+    pub export: bool,
 }
 
 /* -------------------------------------------------------------------------- */
@@ -285,12 +288,11 @@ mod tests {
     use super::*;
 
     #[test]
-    #[cfg(feature = "cli")]
     fn test_print() {
         let ffi_function = FfiFunction {
-            ident:        format_ident!("some_symbol"),
-            inputs:       vec![FfiType::Pointer, FfiType::U8],
-            output:       FfiType::Void,
+            ident: format_ident!("some_symbol"),
+            inputs: vec![FfiType::Pointer, FfiType::U8],
+            output: FfiType::Void,
             non_blocking: false,
         };
         println!("{}", ffi_function.to_token_stream().to_string());

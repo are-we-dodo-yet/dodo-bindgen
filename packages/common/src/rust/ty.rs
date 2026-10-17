@@ -61,7 +61,7 @@ pub enum Type {
     ///
     /// This is passed as an opaque function pointer. In the future, a utility will
     /// be made that enforces against function signatures
-    FnPtr(syn::TypeBareFn),
+    FnPtr(syn::TypeFnPtr),
 
     /// `*const T`
     Ptr(Box<Type>),
@@ -199,7 +199,7 @@ pub enum TypeNumeric {
 #[derive(Clone, Debug, PartialEq)]
 pub struct TypeArray {
     pub elem: Box<Type>,
-    pub len:  usize,
+    pub len: usize,
 }
 
 /* ---------------------------------------------------------------------------- */
@@ -244,7 +244,6 @@ impl Type {
                 ));
             }
         }
-
 
         if input.peek(Token![Self]) {
             if let Some(self_ty) = self_ty {
@@ -369,7 +368,6 @@ impl Type {
             return Ok(Self::FnPtr(input.parse()?));
         }
 
-
         // Slice [T] or Array [T; n]
         if input.peek(Bracket) {
             let content;
@@ -412,9 +410,7 @@ impl Type {
             return Ok(Self::Tuple(elems));
         }
 
-
         let mut ty: syn::Type = input.parse()?;
-
 
         // [!TODO] support for path types
         // transform a path like std::fs::File or ::my_crate::myMod
@@ -441,13 +437,7 @@ impl Type {
 
     pub fn is_self_ty(&self, self_ty: &Ident) -> bool {
         match self {
-            Self::UserDefined(ty) => {
-                if ty.to_string() == self_ty.to_string() {
-                    true
-                } else {
-                    false
-                }
-            },
+            Self::UserDefined(ty) => *self_ty == *ty,
             _ => false,
         }
     }
@@ -536,6 +526,21 @@ impl<'a> TransformSelfType<'a> {
     }
 }
 
+impl Parse for Type {
+    /// Implementation of `Parse` for `Type`. This is only used for
+    /// debugging purposes
+    fn parse(input: ParseStream) -> Result<Self> {
+        let self_ty = if let Some(lit_str) = input.parse::<Option<LitStr>>()? {
+            input.parse::<Token![,]>()?;
+            Some(format_ident!("{}", lit_str.value()))
+        } else {
+            None
+        };
+
+        Type::parse(input, self_ty.as_ref())
+    }
+}
+
 /* -------------------------------------------------------------------------- */
 
 // MARK: parse tests
@@ -545,20 +550,6 @@ impl<'a> TransformSelfType<'a> {
 mod parse_tests {
     use super::*;
 
-    impl Parse for Type {
-        /// Implementation of `Parse` for `Type`. This is only used for
-        /// debugging purposes
-        fn parse(input: ParseStream) -> Result<Self> {
-            let self_ty = if let Some(lit_str) = input.parse::<Option<LitStr>>()? {
-                input.parse::<Token![,]>()?;
-                Some(format_ident!("{}", lit_str.value()))
-            } else {
-                None
-            };
-
-            Type::parse(input, self_ty.as_ref())
-        }
-    }
 
     #[test]
     /// tests the syn ast mut visitor to transform any `Self` type into the
@@ -653,7 +644,7 @@ mod parse_tests {
         );
         dbg_assert!(
             parse_quote!(Type, *mut u8),
-            Type::Ptr(Box::new(Type::Numeric(TypeNumeric::U8)),)
+            Type::PtrMut(Box::new(Type::Numeric(TypeNumeric::U8)),)
         );
         dbg_assert!(
             parse_quote!(Type, &u8),
@@ -661,14 +652,14 @@ mod parse_tests {
         );
         dbg_assert!(
             parse_quote!(Type, &mut u8),
-            Type::Ref(Box::new(Type::Numeric(TypeNumeric::U8)))
+            Type::RefMut(Box::new(Type::Numeric(TypeNumeric::U8)))
         );
         dbg_assert!(
             parse_quote!(Type, fn(u8) -> u8),
             Type::FnPtr({
                 let ty: syn::Type = syn::parse_quote!(fn(u8) -> u8);
                 match ty {
-                    syn::Type::BareFn(type_bare_fn) => type_bare_fn,
+                    syn::Type::FnPtr(type_bare_fn) => type_bare_fn,
                     _ => panic!("unexpected error while parsing type"),
                 }
             })
@@ -684,7 +675,7 @@ mod parse_tests {
         dbg_assert!(parse_quote!(Type, str), Type::Str);
         dbg_assert!(
             parse_quote!(Type, &mut str),
-            Type::Ref(Box::new(Type::Str))
+            Type::RefMut(Box::new(Type::Str))
         );
         dbg_assert!(parse_quote!(Type, String), Type::String);
         dbg_assert!(
@@ -693,7 +684,7 @@ mod parse_tests {
         );
         dbg_assert!(
             parse_quote!(Type, &mut [u8]),
-            Type::Ref(Box::new(Type::Slice(Box::new(Type::Numeric(TypeNumeric::U8)))))
+            Type::RefMut(Box::new(Type::Slice(Box::new(Type::Numeric(TypeNumeric::U8)))))
         );
         dbg_assert!(
             parse_quote!(Type, [u8; 8]),
@@ -725,7 +716,7 @@ mod parse_tests {
                     Type::Numeric(TypeNumeric::U8)
                 ]))),
                 Type::String,
-                Type::Ref(Box::new(Type::Numeric(TypeNumeric::U8)))
+                Type::RefMut(Box::new(Type::Numeric(TypeNumeric::U8)))
             ])
         );
     }

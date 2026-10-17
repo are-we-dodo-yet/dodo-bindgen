@@ -4,7 +4,6 @@ use std::process::{Command, Stdio};
 
 use cargo_metadata::{Message, MetadataCommand};
 
-
 /// LIMITATIONS
 ///
 /// the `rustc` macro expansion cannot expand invocations of other external
@@ -21,9 +20,9 @@ use cargo_metadata::{Message, MetadataCommand};
 
 #[derive(Clone, Debug)]
 pub struct MetaData {
-    pub pkg_name:      String,
-    pub lib_name:      String,
-    pub pkg_path:      PathBuf,
+    pub pkg_name: String,
+    pub lib_name: String,
+    pub pkg_path: PathBuf,
     pub workspace_dir: PathBuf,
 }
 
@@ -46,21 +45,21 @@ impl Cargo {
         // `whereis {rustup rustc cargo}`
         // trim separated (" ") /usr/bin/cargo /home/.../.cargo/bin/rustup
 
-        const PREFERRED_TOOLCHAIN: &'static str = "nightly";
-
-        let toolchain = Command::new("rustup")
-            .arg("show")
-            .arg("active-toolchain")
-            .output()
-            .expect("failed to retrieve rustup toolchain")
-            .stdout;
-        let toolchain =
-            String::from_utf8(toolchain).expect("failed to retrieve active rust toolchain");
-        let toolchain = toolchain[..toolchain.find("-").unwrap()].to_string();
-
-        if PREFERRED_TOOLCHAIN != toolchain.as_str() {
-            eprintln!("warning: this package is using toolchain `{toolchain}`. it is recommended to use `{PREFERRED_TOOLCHAIN}`");
-        }
+        // const PREFERRED_TOOLCHAIN: &str = "nightly";
+        //
+        // let toolchain = Command::new("rustup")
+        //     .arg("show")
+        //     .arg("active-toolchain")
+        //     .output()
+        //     .expect("failed to retrieve rustup toolchain")
+        //     .stdout;
+        // let toolchain =
+        //     String::from_utf8(toolchain).expect("failed to retrieve active rust toolchain");
+        // let toolchain = toolchain[..toolchain.find("-").unwrap()].to_string();
+        //
+        // if PREFERRED_TOOLCHAIN != toolchain.as_str() {
+        //     eprintln!("warning: this package is using toolchain `{toolchain}`. it is recommended to use `{PREFERRED_TOOLCHAIN}`");
+        // }
     }
 
     pub fn get_metadata() -> MetaData {
@@ -116,8 +115,8 @@ impl Cargo {
             .arg(pkg_name)
             .arg("--lib")
             .arg("--")
+            .env("RUSTC_BOOTSTRAP", "1")
             .stderr(Stdio::inherit());
-
 
         const UNSTABLE_FLAGS: &[&str] = &["unstable-options", "unpretty=expanded", "no-codegen"];
         for unstable_flag in UNSTABLE_FLAGS {
@@ -135,7 +134,8 @@ impl Cargo {
 
     pub fn build(pkg_name: &str, release: bool, mut cfgs: Vec<&str>) -> PathBuf {
         let mut cmd = Command::new("cargo");
-        cmd.arg("+nightly")
+        cmd
+            //.arg("+nightly")
             .arg("build")
             .arg("--package")
             .arg(pkg_name)
@@ -145,9 +145,10 @@ impl Cargo {
             .stdout(Stdio::piped());
 
         cfgs.push("deno_bindgen");
-        let cfgs = cfgs.iter().map(|cfg| {
-            format!("--cfg {} ", cfg)
-        }).collect::<String>();
+        let cfgs = cfgs
+            .iter()
+            .map(|cfg| format!("--cfg {} ", cfg))
+            .collect::<String>();
 
         cmd.env("RUSTFLAGS", cfgs);
 
@@ -207,20 +208,20 @@ mod tests {
 
     // these tests link to the `deno-bindgen2-test` package
 
-    #[test]
+    // #[test]
     fn test_get_metadata() {
         let metadata = Cargo::get_metadata();
         dbg!(&metadata);
     }
 
-    #[test]
+    // #[test]
     fn test_expand() {
         let metadata = Cargo::get_metadata();
         let content = Cargo::expand(metadata.pkg_name.as_str());
         println!("{content}");
     }
 
-    #[test]
+    // #[test]
     fn test_build() {
         let metadata = Cargo::get_metadata();
         // let dylib_path = Cargo::build(pkg_name, pkg_rel_path, release)

@@ -1,4 +1,3 @@
-#![feature(str_from_raw_parts)]
 #![allow(unexpected_cfgs)]
 
 use deno_bindgen2_macro::deno_bindgen;
@@ -14,9 +13,6 @@ impl deno_bindgen2::DenoBindgen for Metadata {}
 impl Metadata {
     fn rust_version() -> *const u8 {
         concat!(env!("CARGO_PKG_RUST_VERSION"), "\0").as_ptr()
-    }
-    fn rust_toolchain() -> *const u8 {
-        concat!(env!("RUSTUP_TOOLCHAIN"), "\0").as_ptr()
     }
     fn lib_name() -> *const u8 {
         concat!(env!("CARGO_CRATE_NAME"), "\0").as_ptr()
@@ -36,7 +32,8 @@ impl RustString {
         String::new()
     }
     pub fn from(ptr: *const u8, len: usize) -> String {
-        unsafe { std::str::from_raw_parts(ptr, len).to_string() }
+        String::from_utf8(unsafe { std::slice::from_raw_parts(ptr, len).to_vec() })
+            .expect("string must be utf-8")
     }
     pub fn into_ptr(string: &String) -> *const u8 {
         string.as_ptr()
@@ -45,7 +42,9 @@ impl RustString {
         string.len()
     }
     pub fn push(string: &mut String, ptr: *const u8, len: usize) {
-        string.push_str(unsafe { std::str::from_raw_parts(ptr, len) });
+        let str = std::str::from_utf8(unsafe { std::slice::from_raw_parts(ptr, len) })
+            .expect("string must be utf-8");
+        string.push_str(str);
     }
     pub fn drop(string: String) {
         std::mem::drop(string);

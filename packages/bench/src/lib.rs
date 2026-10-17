@@ -1,6 +1,4 @@
 // benchmarks
-#![feature(test)]
-extern crate test;
 
 use deno_bindgen2::*;
 
@@ -14,11 +12,12 @@ mod tests {
     use deno_bindgen2_common::Marker;
     use proc_macro2::TokenStream;
     use quote::quote;
-    use test::Bencher;
 
     use super::*;
 
     // we measure proc-macro processing performance here
+    // TODO: Criterion
+    /*
     #[bench]
     fn bench_add(b: &mut Bencher) {
         let input: TokenStream = quote! {
@@ -31,4 +30,5 @@ mod tests {
             Marker::deno_bindgen(input.clone());
         });
     }
+    */
 }

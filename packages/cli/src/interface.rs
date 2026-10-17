@@ -1,8 +1,7 @@
 use std::path::PathBuf;
 
+use crate::deno::CodegenOpts;
 use clap::Parser;
-use deno_bindgen2_common::CodegenOpts;
-
 
 // interactive mode if no subcommand was passed
 
