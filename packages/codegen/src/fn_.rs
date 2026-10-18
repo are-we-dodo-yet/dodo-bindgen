@@ -144,14 +144,14 @@ impl TsMethod {
         let mut call_args = Vec::new();
         match assoc {
             Some(Receiver::Static) => static_ = quote! { static },
-            Some(Receiver::Ref) => call_args.push(quote! { this.ptr }),
+            Some(Receiver::Ref) => call_args.push(quote! { this.borrowPtr() }),
             Some(Receiver::RefMut) => {
-                pre.push(quote! { const ptr = this.ptr; this.ptr = null; });
+                pre.push(quote! { const ptr = this.borrowPtr(); this.ptr = null; });
                 call_args.push(quote! { ptr });
                 post.push(quote! { this.ptr = ptr; });
             },
             Some(Receiver::Owned) => {
-                pre.push(quote! { const ptr = this.ptr; this.ptr = null; });
+                pre.push(quote! { const ptr = this.take(); });
                 call_args.push(quote! { ptr });
             },
             None => (),

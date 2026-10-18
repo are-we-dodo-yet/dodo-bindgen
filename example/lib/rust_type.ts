@@ -38,6 +38,14 @@ abstract class RustPrototype<T = unknown> {
             throw new ValueMovedError();
         }
     }
+
+    protected borrowPtr() {
+        if (this.ptr) {
+            return this.ptr;
+        } else {
+            throw new ValueMovedError();
+        }
+    }
 }
 
 type RustFnPtr<T extends string | null = null> = Deno.PointerObject<RustFnPtr<T>>;

@@ -23,6 +23,21 @@ Deno.test("test_string", () => {
     console.log(hello_string.into());
 })
 
+Deno.test("moved value throws", () => {
+    const custom = new CustomType();
+    using moved = custom.test_self();
+    console.log(moved.describe());
+    for (const use of [() => custom.test_self(), () => custom.test_ref_self(), () => custom.test_mut_self()]) {
+        try {
+            use();
+        } catch (error) {
+            if (error instanceof Error && error.constructor.name === "ValueMovedError") continue;
+            throw error;
+        }
+        throw new Error("expected ValueMovedError");
+    }
+})
+
 Deno.test("js strings", async () => {
     console.log(greet("Deno"));
     console.log(await shout("non-blocking"));

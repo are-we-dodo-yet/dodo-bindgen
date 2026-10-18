@@ -185,4 +185,34 @@ mod tests {
         ];
         insta::assert_snapshot!(generate(items));
     }
+
+    #[test]
+    fn receivers_reject_moved_values() {
+        let this = || arg(object("Encoder"), Abi::Pointer);
+        let items = vec![
+            class("Encoder", object("Encoder")),
+            method(
+                "Encoder",
+                "len",
+                Receiver::Ref,
+                vec![this()],
+                Type::Numeric(TypeNumeric::U32),
+            ),
+            method(
+                "Encoder",
+                "append_frame",
+                Receiver::RefMut,
+                vec![this()],
+                Type::Void,
+            ),
+            method(
+                "Encoder",
+                "finish",
+                Receiver::Owned,
+                vec![this()],
+                Type::Void,
+            ),
+        ];
+        insta::assert_snapshot!(generate(items));
+    }
 }

@@ -24,7 +24,7 @@ export class Counter extends RustPrototype<Counter> {
         super(symbols.__dodo_crate_Counter_new(arg_0));
     }
     fork(): Counter {
-        const out = symbols.__dodo_crate_Counter_fork(this.ptr);
+        const out = symbols.__dodo_crate_Counter_fork(this.borrowPtr());
         return Reflect.construct(RustPrototype, [out!], Counter) as Counter;
     }
 }
