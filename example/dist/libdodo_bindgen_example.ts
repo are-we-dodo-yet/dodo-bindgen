@@ -8,7 +8,13 @@ import type {
 } from "./rust_type.ts";
 import { RustBox, RustPrototype, RustSlice, RustStr } from "./rust_type.ts";
 
-export const { symbols } = Deno.dlopen("target/debug/libdodo_bindgen_example.so", {
+const __dodo_lib = new URL(
+    `./dodo_bindgen_example.${Deno.build.target}.${
+        ({ windows: "dll", darwin: "dylib" } as Record<string, string>)[Deno.build.os] ?? "so"
+    }`,
+    import.meta.url,
+);
+export const { symbols } = Deno.dlopen(__dodo_lib, {
     __dodo_dodo_bindgen_RustString_drop: { parameters: ["pointer"], result: "void" },
     __dodo_dodo_bindgen_example_Bytes_drop: { parameters: ["pointer"], result: "void" },
     __dodo_dodo_bindgen_example_CustomType_drop: { parameters: ["pointer"], result: "void" },

@@ -24,9 +24,19 @@ pub struct Cli {
     #[arg(short = 'o', long, value_hint = clap::ValueHint::FilePath)]
     pub output: Option<PathBuf>,
 
-    /// Build for release
-    #[arg(short = 'r', long)]
-    pub release: bool,
+    /// Cargo profile to build the library with
+    #[arg(short = 'p', long, default_value = "release", conflicts_with = "debug")]
+    pub profile: String,
+
+    /// Build with the `dev` profile, shorthand for `--profile dev`
+    #[arg(short = 'd', long)]
+    pub debug: bool,
+
+    /// Target triple to build for, may be repeated. Defaults to the host
+    /// target. Each library is copied next to the generated module as
+    /// `<lib>.<target>.<so|dylib|dll>`, matching `Deno.build.target`
+    #[arg(short = 't', long = "target")]
+    pub targets: Vec<String>,
 
     /// Lazily load the generated module. Useful when the dylib will be
     /// fetched/downloaded remotely.
@@ -49,13 +59,14 @@ pub struct Cli {
 }
 
 impl Cli {
-    pub fn to_codegen_opts(&self, file_name: String, dylib_path: PathBuf) -> CodegenOpts {
+    pub fn profile(&self) -> &str {
+        if self.debug { "dev" } else { &self.profile }
+    }
+
+    pub fn to_codegen_opts(&self, file_name: String, lib_name: String) -> CodegenOpts {
         CodegenOpts {
             file_name,
-            dylib_path: dylib_path
-                .to_str()
-                .expect("unknown utf8 character on dylib path")
-                .to_string(),
+            lib_name,
             lazy: self.lazy,
         }
     }

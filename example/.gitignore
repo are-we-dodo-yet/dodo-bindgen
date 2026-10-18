@@ -1,0 +1,3 @@
+/dist/*.so
+/dist/*.dylib
+/dist/*.dll

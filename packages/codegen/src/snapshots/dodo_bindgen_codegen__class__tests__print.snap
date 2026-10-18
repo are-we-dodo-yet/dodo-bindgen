@@ -4,7 +4,13 @@ expression: generate(items)
 ---
 // deno-lint-ignore-file
 
-const { symbols } = Deno.dlopen("lib.so", {
+const __dodo_lib = new URL(
+    `./lib.${Deno.build.target}.${
+        ({ windows: "dll", darwin: "dylib" } as Record<string, string>)[Deno.build.os] ?? "so"
+    }`,
+    import.meta.url,
+);
+const { symbols } = Deno.dlopen(__dodo_lib, {
     __dodo_crate_CustomType_drop: { parameters: ["pointer"], result: "void" },
     __dodo_crate_CustomType_test_fn: { parameters: ["pointer"], result: "void" },
 });

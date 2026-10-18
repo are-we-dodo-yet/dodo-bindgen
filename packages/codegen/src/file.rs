@@ -15,7 +15,7 @@ use super::fn_::ItemFnExt as _;
 #[derive(Clone, Debug)]
 pub struct CodegenOpts {
     pub file_name: String,
-    pub dylib_path: String,
+    pub lib_name: String,
     pub lazy: bool,
 }
 
@@ -110,7 +110,7 @@ fn kept_classes(classes: &[ItemClass], methods: &[ItemMethod], fns: &[ItemFn]) -
 impl TsModule {
     pub fn new(items: Vec<Item>, opts: &CodegenOpts) -> Self {
         let mut module = TsModule::default();
-        module.ffi_lib.dylib_path = opts.dylib_path.clone();
+        module.ffi_lib.lib_name = opts.lib_name.clone();
         module.ffi_lib.lazy = opts.lazy;
 
         module.unwrap(items);

@@ -270,6 +270,7 @@ mod print_tests {
 
     fn print(item: ItemFn) -> String {
         let mut module = TsModule::default();
+        module.ffi_lib.lib_name = "lib".to_string();
         let method = item.unwrap(&mut module, None);
         module.functions.push(method);
         TsFormat::format(format!(

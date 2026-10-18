@@ -68,7 +68,7 @@ mod tests {
     fn opts() -> CodegenOpts {
         CodegenOpts {
             file_name: "mod.ts".to_string(),
-            dylib_path: "lib.so".to_string(),
+            lib_name: "lib".to_string(),
             lazy: false,
         }
     }

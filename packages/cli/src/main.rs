@@ -1,6 +1,6 @@
 use std::io::Write;
 
-use dodo_bindgen_codegen::TsModule;
+use dodo_bindgen_codegen::{FfiLib, TsModule};
 
 mod cargo;
 mod interface;
@@ -57,9 +57,6 @@ fn main() -> Result<()> {
     Cargo::precheck();
     let metadata = Cargo::get_metadata();
 
-    let dylib_path = Cargo::build(&metadata.pkg_name, args.release);
-    let items = meta_reader::read(&dylib_path);
-
     let file_name;
     let out_path;
 
@@ -79,10 +76,37 @@ fn main() -> Result<()> {
         std::fs::create_dir_all(&out_path).expect("failed to create `dist` dir");
     }
 
-    let opts = args.to_codegen_opts(
-        file_name.to_string(),
-        metadata.strip_workspace_path(&dylib_path),
-    );
+    let targets = if args.targets.is_empty() {
+        vec![None]
+    } else {
+        args.targets.iter().map(|target| Some(target.as_str())).collect()
+    };
+
+    let mut items = None;
+    for target in targets {
+        let dylib_path = Cargo::build(&metadata.pkg_name, args.profile(), target);
+        if items.is_none() {
+            items = Some(meta_reader::read(&dylib_path));
+        }
+
+        let target = target.map(str::to_string).unwrap_or_else(Cargo::host_target);
+        let extension = dylib_path
+            .extension()
+            .and_then(|extension| extension.to_str())
+            .expect("library artifact has no extension");
+        let destination = out_path.join(FfiLib::file_name(&metadata.lib_name, &target, extension));
+        std::fs::copy(&dylib_path, &destination).unwrap_or_else(|err| {
+            panic!(
+                "failed to copy `{}` to `{}`: {err}",
+                dylib_path.display(),
+                destination.display()
+            )
+        });
+        println!("copied {}", destination.display());
+    }
+    let items = items.expect("no library was built");
+
+    let opts = args.to_codegen_opts(file_name.to_string(), metadata.lib_name.clone());
     let module = TsModule::new(items, &opts);
 
     if args.inline {

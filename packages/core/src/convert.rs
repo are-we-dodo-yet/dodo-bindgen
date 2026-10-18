@@ -95,7 +95,13 @@ primitive! {
 }
 
 impl Describe for char {
-    const META: MetaBuf = custom("string", "{}.codePointAt(0)!", "String.fromCodePoint({})", "");
+    // TODO: Assert that there is exactly one codepoint
+    const META: MetaBuf = custom(
+        "string",
+        "{}.codePointAt(0)!",
+        "String.fromCodePoint({})",
+        "",
+    );
 }
 
 impl Lift for char {
@@ -429,11 +435,21 @@ mod tests {
     fn describes_custom_types() {
         assert_eq!(
             ty_of::<char>(),
-            custom_type("string", "{}.codePointAt(0)!", "String.fromCodePoint({})", "")
+            custom_type(
+                "string",
+                "{}.codePointAt(0)!",
+                "String.fromCodePoint({})",
+                ""
+            )
         );
         assert_eq!(
             ty_of::<crate::JsString>(),
-            custom_type("string", "__dodo_encode_str({})", "__dodo_decode_str({})", "js_string")
+            custom_type(
+                "string",
+                "__dodo_encode_str({})",
+                "__dodo_decode_str({})",
+                "js_string"
+            )
         );
         assert_eq!(
             ty_of::<crate::JsVec<f64>>(),

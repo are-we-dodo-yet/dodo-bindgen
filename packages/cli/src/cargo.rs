@@ -23,16 +23,9 @@ pub struct MetaData {
     pub pkg_name: String,
     pub lib_name: String,
     pub pkg_path: PathBuf,
-    pub workspace_dir: PathBuf,
 }
 
-impl MetaData {
-    pub fn strip_workspace_path(&self, path: &PathBuf) -> PathBuf {
-        path.strip_prefix(&self.workspace_dir)
-            .expect("pkg path is not a prefix of workspace root path")
-            .to_path_buf()
-    }
-}
+const DYLIB_EXTENSIONS: &[&str] = &["so", "dylib", "dll"];
 
 pub struct Cargo;
 
@@ -103,11 +96,23 @@ impl Cargo {
             pkg_name,
             lib_name,
             pkg_path,
-            workspace_dir: PathBuf::from(metadata.workspace_root.clone()),
         }
     }
 
-    pub fn build(pkg_name: &str, release: bool) -> PathBuf {
+    pub fn host_target() -> String {
+        let rustc = std::env::var("RUSTC").unwrap_or_else(|_| "rustc".to_string());
+        let output = Command::new(&rustc)
+            .arg("-vV")
+            .output()
+            .unwrap_or_else(|err| panic!("failed to run `{rustc} -vV`: {err}"));
+        String::from_utf8_lossy(&output.stdout)
+            .lines()
+            .find_map(|line| line.strip_prefix("host: "))
+            .map(str::to_string)
+            .unwrap_or_else(|| panic!("`{rustc} -vV` did not report a host target"))
+    }
+
+    pub fn build(pkg_name: &str, profile: &str, target: Option<&str>) -> PathBuf {
         let mut cmd = Command::new("cargo");
         cmd
             //.arg("+nightly")
@@ -116,11 +121,13 @@ impl Cargo {
             .arg(pkg_name)
             .arg("--lib")
             .arg("--message-format=json")
+            .arg("--profile")
+            .arg(profile)
             .stderr(Stdio::inherit())
             .stdout(Stdio::piped());
 
-        if release {
-            cmd.arg("--release");
+        if let Some(target) = target {
+            cmd.arg("--target").arg(target);
         }
 
         let output = cmd.output().expect("failed to start `cargo build` process");
@@ -145,8 +152,17 @@ impl Cargo {
                     Message::CompilerArtifact(artifact) => {
                         // check to ensure the library is set to type `cdylib`
                         if artifact.target.kind.contains(&"cdylib".to_string()) {
-                            let path = artifact.filenames[0].to_string();
-                            artifact_paths.push(PathBuf::from(path));
+                            artifact_paths.extend(
+                                artifact
+                                    .filenames
+                                    .iter()
+                                    .filter(|path| {
+                                        path.extension().is_some_and(|extension| {
+                                            DYLIB_EXTENSIONS.contains(&extension)
+                                        })
+                                    })
+                                    .map(|path| PathBuf::from(path.as_std_path())),
+                            );
                         }
                     },
                     _ => (),
@@ -154,11 +170,6 @@ impl Cargo {
             }
 
             if let Some(path) = artifact_paths.pop() {
-                #[cfg(target_os = "windows")]
-                let dylib_path = path
-                    .strip_prefix(&cwd)
-                    .expect("path is not a prefix of cwd");
-
                 dylib_path = path;
             } else {
                 panic!(
@@ -188,7 +199,7 @@ mod tests {
         let metadata = Cargo::get_metadata();
         // let dylib_path = Cargo::build(pkg_name, pkg_rel_path, release)
 
-        let dylib_path = Cargo::build(&metadata.pkg_name, false);
+        let dylib_path = Cargo::build(&metadata.pkg_name, "dev", None);
         dbg!(&dylib_path);
         /*
                 successes:

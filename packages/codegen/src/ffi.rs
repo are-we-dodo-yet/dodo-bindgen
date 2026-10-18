@@ -64,9 +64,15 @@ impl FfiInterface {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct FfiLib {
     pub interface: FfiInterface,
-    pub dylib_path: String,
+    pub lib_name: String,
     pub lazy: bool,
     pub export: bool,
+}
+
+impl FfiLib {
+    pub fn file_name(lib_name: &str, target: &str, extension: &str) -> String {
+        format!("{lib_name}.{target}.{extension}")
+    }
 }
 
 /* -------------------------------------------------------------------------- */
@@ -156,7 +162,7 @@ impl<'a> ToTokens for FfiLib {
     fn to_tokens(&self, tokens: &mut TokenStream) {
         let FfiLib {
             interface,
-            dylib_path,
+            lib_name,
             lazy,
             export,
         } = self;
@@ -167,11 +173,21 @@ impl<'a> ToTokens for FfiLib {
             TokenStream::new()
         };
 
+        let file_name = FfiLib::file_name(
+            lib_name,
+            "${Deno.build.target}",
+            "${({ windows: \"dll\", darwin: \"dylib\" } as Record<string, string>)[Deno.build.os] ?? \"so\"}",
+        );
+        let lib_path = raw(format!(
+            "const __dodo_lib = new URL(`./{file_name}`, import.meta.url);"
+        ));
+
         tokens.extend(if *lazy {
             // [!TODO] refactor to a class?
             quote! {
+                #lib_path
                 let symbols: any;
-                export function load(path: string = #dylib_path) {
+                export function load(path: string | URL = __dodo_lib) {
                     const { dlopen } = Deno;
                     const { symbols: symbols_ } = dlopen(path, #interface);
                     symbols = symbols_;
@@ -179,7 +195,8 @@ impl<'a> ToTokens for FfiLib {
             }
         } else {
             quote! {
-                #export const { symbols } = Deno.dlopen(#dylib_path, #interface);
+                #lib_path
+                #export const { symbols } = Deno.dlopen(__dodo_lib, #interface);
             }
         });
     }
@@ -196,7 +213,7 @@ mod tests {
     #[test]
     fn test_print() {
         let mut ffi_lib = FfiLib {
-            dylib_path: "lib.so".to_string(),
+            lib_name: "lib".to_string(),
             export: true,
             ..FfiLib::default()
         };
