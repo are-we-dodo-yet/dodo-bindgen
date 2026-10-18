@@ -86,13 +86,11 @@ export const { symbols } = Deno.dlopen(__dodo_lib, {
 });
 
 function __dodo_view(
-    view: ArrayBufferView & { readonly length: number },
+    view: ArrayBufferView<ArrayBuffer> & { readonly length: number },
 ): BigUint64Array<ArrayBuffer> {
     const ptr = view.length === 0
         ? 0n
-        : BigInt(
-            Deno.UnsafePointer.value(Deno.UnsafePointer.of(view as ArrayBufferView<ArrayBuffer>)),
-        );
+        : BigInt(Deno.UnsafePointer.value(Deno.UnsafePointer.of(view)));
     return new BigUint64Array([ptr, BigInt(view.length)]);
 }
 
@@ -139,9 +137,8 @@ export class Bytes extends RustPrototype<Bytes> {
         const out = symbols.__dodo_dodo_bindgen_example_Bytes_len(this.ptr);
         return out! as bigint;
     }
-    static new(): Bytes {
-        const out = symbols.__dodo_dodo_bindgen_example_Bytes_new();
-        return new Bytes(out!) as Bytes;
+    constructor() {
+        super(symbols.__dodo_dodo_bindgen_example_Bytes_new());
     }
     push(arg_0: number) {
         const ptr = this.ptr;
@@ -154,9 +151,8 @@ export class CustomType extends RustPrototype<CustomType> {
     [Symbol.dispose]() {
         if (this.ptr) symbols.__dodo_dodo_bindgen_example_CustomType_drop(this.take());
     }
-    static new(): CustomType {
-        const out = symbols.__dodo_dodo_bindgen_example_CustomType_new();
-        return new CustomType(out!) as CustomType;
+    constructor() {
+        super(symbols.__dodo_dodo_bindgen_example_CustomType_new());
     }
     test_mut_self(): RustRefMut<CustomType> {
         const ptr = this.ptr;
@@ -184,7 +180,7 @@ export class CustomType extends RustPrototype<CustomType> {
         const ptr = this.ptr;
         this.ptr = null;
         const out = symbols.__dodo_dodo_bindgen_example_CustomType_test_self(ptr);
-        return new CustomType(out!) as CustomType;
+        return Reflect.construct(RustPrototype, [out!], CustomType) as CustomType;
     }
     describe(): string {
         return `CustomType at 0x${Deno.UnsafePointer.value(this.ptr).toString(16)}`;
@@ -196,7 +192,7 @@ export class RustString extends RustPrototype<RustString> {
     }
     static from(arg_0: string): RustString {
         const out = symbols.__dodo_dodo_bindgen_RustString_from(__dodo_encode_str(arg_0));
-        return new RustString(out!) as RustString;
+        return Reflect.construct(RustPrototype, [out!], RustString) as RustString;
     }
     into(): string {
         const out = symbols.__dodo_dodo_bindgen_RustString_into(this.ptr);
@@ -206,9 +202,8 @@ export class RustString extends RustPrototype<RustString> {
         const out = symbols.__dodo_dodo_bindgen_RustString_len(this.ptr);
         return out! as bigint;
     }
-    static new(): RustString {
-        const out = symbols.__dodo_dodo_bindgen_RustString_new();
-        return new RustString(out!) as RustString;
+    constructor() {
+        super(symbols.__dodo_dodo_bindgen_RustString_new());
     }
     push(arg_0: string) {
         const ptr = this.ptr;
@@ -225,7 +220,7 @@ export class SomeOtherType extends RustPrototype<SomeOtherType> {
         if (this.ptr) symbols.__dodo_dodo_bindgen_example_SomeOtherType_drop(this.take());
     }
 }
-export async function checksum(arg_0: Uint8Array): Promise<bigint> {
+export async function checksum(arg_0: Uint8Array<ArrayBuffer>): Promise<bigint> {
     const pin_0 = __dodo_view(arg_0);
     const pinned = [pin_0, arg_0];
     __dodo_pinned.add(pinned);
@@ -240,15 +235,15 @@ export function greet(arg_0: string): string {
     const out = symbols.__dodo_dodo_bindgen_example_greet(__dodo_encode_str(arg_0));
     return __dodo_decode_str(out);
 }
-export function negate(arg_0: BigInt64Array): BigInt64Array {
+export function negate(arg_0: BigInt64Array<ArrayBuffer>): BigInt64Array<ArrayBuffer> {
     const out = symbols.__dodo_dodo_bindgen_example_negate(__dodo_view(arg_0));
     return __dodo_decode_vec(out, BigInt64Array);
 }
-export function range(arg_0: number): Uint32Array {
+export function range(arg_0: number): Uint32Array<ArrayBuffer> {
     const out = symbols.__dodo_dodo_bindgen_example_range(arg_0);
     return __dodo_decode_vec(out, Uint32Array);
 }
-export function scale(arg_0: Float32Array, arg_1: number) {
+export function scale(arg_0: Float32Array<ArrayBuffer>, arg_1: number) {
     symbols.__dodo_dodo_bindgen_example_scale(__dodo_view(arg_0), arg_1);
 }
 export async function shout(arg_0: string): Promise<string> {
@@ -262,7 +257,7 @@ export async function shout(arg_0: string): Promise<string> {
         __dodo_pinned.delete(pinned);
     }
 }
-export function sum(arg_0: Float64Array): number {
+export function sum(arg_0: Float64Array<ArrayBuffer>): number {
     const out = symbols.__dodo_dodo_bindgen_example_sum(__dodo_view(arg_0));
     return out! as number;
 }
@@ -271,7 +266,7 @@ export function test_1() {
 }
 export function test_2(arg_0: RustString): RustString {
     const out = symbols.__dodo_dodo_bindgen_example_test_2(arg_0.take());
-    return new RustString(out!) as RustString;
+    return Reflect.construct(RustPrototype, [out!], RustString) as RustString;
 }
 export function test_array(arg_0: RustUnsupportedType): RustUnsupportedType {
     const out = symbols.__dodo_dodo_bindgen_example_test_array(arg_0);
@@ -308,7 +303,7 @@ export function test_numeric(arg_0: number): number {
 }
 export function test_path(arg_0: RustString): RustString {
     const out = symbols.__dodo_dodo_bindgen_example_test_path(arg_0.take());
-    return new RustString(out!) as RustString;
+    return Reflect.construct(RustPrototype, [out!], RustString) as RustString;
 }
 export function test_ptr(arg_0: RustPtr<number>): RustPtr<number> {
     const out = symbols.__dodo_dodo_bindgen_example_test_ptr(arg_0);
@@ -332,12 +327,12 @@ export function test_str(arg_0: RustStr): RustStr {
 }
 export function test_string(arg_0: RustString): RustString {
     const out = symbols.__dodo_dodo_bindgen_example_test_string(arg_0.take());
-    return new RustString(out!) as RustString;
+    return Reflect.construct(RustPrototype, [out!], RustString) as RustString;
 }
 export function test_unit() {
     symbols.__dodo_dodo_bindgen_example_test_unit();
 }
 export function test_vec(arg_0: Bytes): Bytes {
     const out = symbols.__dodo_dodo_bindgen_example_test_vec(arg_0.take());
-    return new Bytes(out!) as Bytes;
+    return Reflect.construct(RustPrototype, [out!], Bytes) as Bytes;
 }

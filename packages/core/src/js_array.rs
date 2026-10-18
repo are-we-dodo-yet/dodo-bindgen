@@ -114,7 +114,7 @@ impl<T: JsElement> FromIterator<T> for JsVec<T> {
 const fn array_meta(ts_type: &str) -> MetaBuf {
     MetaBuf::new()
         .u8(tag::ty::CUSTOM)
-        .str(ts_type)
+        .strs(&[ts_type, "<ArrayBuffer>"])
         .str("__dodo_view({})")
         .strs(&["__dodo_decode_vec({}, ", ts_type, ")"])
         .str("js_array")

@@ -1,7 +1,7 @@
-function __dodo_view(view: ArrayBufferView & { readonly length: number }): BigUint64Array<ArrayBuffer> {
+function __dodo_view(view: ArrayBufferView<ArrayBuffer> & { readonly length: number }): BigUint64Array<ArrayBuffer> {
     const ptr = view.length === 0
         ? 0n
-        : BigInt(Deno.UnsafePointer.value(Deno.UnsafePointer.of(view as ArrayBufferView<ArrayBuffer>)));
+        : BigInt(Deno.UnsafePointer.value(Deno.UnsafePointer.of(view)));
     return new BigUint64Array([ptr, BigInt(view.length)]);
 }
 

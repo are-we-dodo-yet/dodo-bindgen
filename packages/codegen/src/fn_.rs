@@ -93,6 +93,9 @@ fn return_stmt(output: &RustType) -> TokenStream {
                 return #value;
             }
         },
+        RustType::UserDefined(ident) => quote! {
+            return Reflect.construct(RustPrototype, [out!], #ident) as #ident;
+        },
         rest => quote! {
             return new #rest(out!) as #output;
         },
@@ -106,6 +109,16 @@ impl TsMethod {
                 .inputs
                 .iter()
                 .any(|input| matches!(input, RustType::Custom { .. }))
+    }
+
+    fn is_constructor(&self) -> bool {
+        self.ident == "new"
+            && self.assoc == Some(Receiver::Static)
+            && !self.non_blocking
+            && self
+                .self_ty
+                .as_ref()
+                .is_some_and(|class| self.output == RustType::UserDefined(class.clone()))
     }
 
     pub fn print(&self) -> TokenStream {
@@ -188,6 +201,13 @@ impl TsMethod {
         };
 
         let call = quote! { #await_ symbols.#ffi_ident(#(#call_args),*) };
+        if self.is_constructor() {
+            return quote! {
+                constructor(#(#fn_args),*) {
+                    super(#call);
+                }
+            };
+        }
         let call = match output {
             RustType::Void => quote! { #call; },
             _ => quote! { const out = #call; },
@@ -347,7 +367,10 @@ mod print_tests {
     fn test_non_blocking_pins_buffers() {
         let mut item = func(
             vec![
-                arg(custom("Uint8Array", "__dodo_view({})", ""), Abi::Buffer),
+                arg(
+                    custom("Uint8Array<ArrayBuffer>", "__dodo_view({})", ""),
+                    Abi::Buffer,
+                ),
                 arg(custom("string", "__dodo_encode_str({})", ""), Abi::Buffer),
             ],
             Type::Void,

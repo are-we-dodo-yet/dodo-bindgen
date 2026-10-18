@@ -163,4 +163,26 @@ mod tests {
         ];
         insta::assert_snapshot!(generate(items));
     }
+
+    #[test]
+    fn new_becomes_constructor() {
+        let items = vec![
+            class("Counter", object("Counter")),
+            method(
+                "Counter",
+                "new",
+                Receiver::Static,
+                vec![arg(Type::Numeric(TypeNumeric::U32), Abi::U32)],
+                object("Counter"),
+            ),
+            method(
+                "Counter",
+                "fork",
+                Receiver::Ref,
+                vec![arg(Type::Ref(Box::new(object("Counter"))), Abi::Pointer)],
+                object("Counter"),
+            ),
+        ];
+        insta::assert_snapshot!(generate(items));
+    }
 }

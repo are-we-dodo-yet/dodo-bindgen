@@ -454,7 +454,7 @@ mod tests {
         assert_eq!(
             ty_of::<crate::JsVec<f64>>(),
             custom_type(
-                "Float64Array",
+                "Float64Array<ArrayBuffer>",
                 "__dodo_view({})",
                 "__dodo_decode_vec({}, Float64Array)",
                 "js_array"

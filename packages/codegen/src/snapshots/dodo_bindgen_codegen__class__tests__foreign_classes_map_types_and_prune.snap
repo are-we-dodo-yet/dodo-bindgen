@@ -20,9 +20,8 @@ export class RustString extends RustPrototype<RustString> {
     [Symbol.dispose]() {
         if (this.ptr) symbols.__dodo_crate_RustString_drop(this.take());
     }
-    static new(): RustString {
-        const out = symbols.__dodo_crate_RustString_new();
-        return new RustString(out!) as RustString;
+    constructor() {
+        super(symbols.__dodo_crate_RustString_new());
     }
 }
 export function echo(arg_0: RustBox<RustString>) {

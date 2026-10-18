@@ -29,9 +29,9 @@ Deno.test("js strings", async () => {
 })
 
 Deno.test("dispose and ts hook", () => {
-    using custom = CustomType.new();
+    using custom = new CustomType();
     console.log(custom.describe());
-    using string = RustString.new();
+    using string = new RustString();
     string.push("pushed");
     console.log(`${string}`);
 })
@@ -46,7 +46,7 @@ Deno.test("typed arrays", async () => {
 })
 
 Deno.test("foreign class from user crate", () => {
-    const bytes = Bytes.new();
+    const bytes = new Bytes();
     bytes.push(1);
     bytes.push(2);
     using echoed = test_vec(bytes);
