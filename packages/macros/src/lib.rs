@@ -20,6 +20,128 @@ pub fn dodo_bindgen(
         .into()
 }
 
+#[proc_macro]
+pub fn typescript(input: proc_macro::TokenStream) -> proc_macro::TokenStream {
+    syn::parse::<HelperArgs>(input)
+        .and_then(expand_helper)
+        .unwrap_or_else(Error::into_compile_error)
+        .into()
+}
+
+#[derive(Default)]
+struct HelperArgs {
+    id: Option<Ident>,
+    runtime: bool,
+    code: Option<Expr>,
+    symbols: Vec<Signature>,
+}
+
+impl syn::parse::Parse for HelperArgs {
+    fn parse(input: syn::parse::ParseStream) -> Result<Self> {
+        let mut args = HelperArgs::default();
+        while !input.is_empty() {
+            if input.peek(Token![fn]) {
+                args.symbols.push(input.parse()?);
+            } else {
+                let key: Ident = input.parse()?;
+                match key.to_string().as_str() {
+                    "id" => {
+                        input.parse::<Token![=]>()?;
+                        args.id = Some(input.parse()?);
+                    },
+                    "code" => {
+                        input.parse::<Token![=]>()?;
+                        args.code = Some(input.parse()?);
+                    },
+                    "runtime" => args.runtime = true,
+                    _ => {
+                        return Err(Error::new(
+                            key.span(),
+                            "expected `id = ...`, `code = ...`, `runtime` or a `fn` signature",
+                        ));
+                    },
+                }
+            }
+            if input.is_empty() {
+                break;
+            }
+            input.parse::<Token![,]>()?;
+        }
+        Ok(args)
+    }
+}
+
+fn expand_helper(args: HelperArgs) -> Result<TokenStream> {
+    let p = private();
+    let Some(code) = &args.code else {
+        return Err(Error::new(
+            proc_macro2::Span::call_site(),
+            "missing `code = ...`",
+        ));
+    };
+    let id = args.id.as_ref().map(Ident::to_string).unwrap_or_default();
+    let flags = if args.runtime {
+        quote!(#p::tag::flag::RUNTIME)
+    } else {
+        quote!(0)
+    };
+
+    let mut checks = Vec::new();
+    let mut symbols = Vec::new();
+    for sig in &args.symbols {
+        let name = &sig.ident;
+        let name_str = name.to_string();
+        let mut inputs = Vec::new();
+        for input in &sig.inputs {
+            match input {
+                FnArg::Typed(pat_type) => inputs.push(with_static_lifetimes(&pat_type.ty)),
+                FnArg::Receiver(recv) => {
+                    return Err(Error::new(recv.span(), "symbols cannot take `self`"));
+                },
+            }
+        }
+        let output: Type = match &sig.output {
+            ReturnType::Default => parse_quote!(()),
+            ReturnType::Type(_, ty) => with_static_lifetimes(ty),
+        };
+        let argc = inputs.len() as u8;
+        checks.push(quote_spanned! {sig.span()=>
+            const _: unsafe extern "C" fn(#(#inputs),*) -> #output = #name;
+        });
+        symbols.push(quote! {
+            .str(#name_str)
+            .u8(#argc)
+            #(.u8(<#inputs as #p::AbiType>::ABI))*
+            .u8(<#output as #p::AbiType>::ABI)
+        });
+    }
+    let count = symbols.len() as u8;
+
+    let suffix = if id.is_empty() {
+        short_hash(&quote!(#code).to_string())
+    } else {
+        id.clone()
+    };
+    let meta_symbol = format_ident!("DODO_META_{}_HELPER_{}", crate_name(), suffix);
+    let header = header(quote!(HELPER));
+    let export = export_static(
+        &meta_symbol,
+        quote! {
+            #header
+                .str(#id)
+                .u8(#flags)
+                .str(#code)
+                .u8(#count)
+                #(#symbols)*
+        },
+    );
+
+    Ok(quote! {
+        #(#checks)*
+        #export
+    })
+}
+
 fn expand(attr: TokenStream, input: TokenStream) -> Result<TokenStream> {
     let opts = Options::parse(attr)?;
     match syn::parse2::<Item>(input)? {
@@ -52,7 +174,7 @@ struct Options {
     skip: bool,
     foreign: bool,
     name: Option<LitStr>,
-    ts: Option<LitStr>,
+    ts: Option<Expr>,
     spans: Vec<(&'static str, proc_macro2::Span)>,
 }
 
@@ -80,7 +202,7 @@ impl Options {
                     "name"
                 },
                 ("ts", Meta::NameValue(value)) => {
-                    opts.ts = Some(lit_str(&value.value)?);
+                    opts.ts = Some(value.value.clone());
                     "ts"
                 },
                 _ => {
@@ -435,7 +557,7 @@ fn class_meta(name: &str, drop_symbol: &Ident, doc: &str, self_ty: &TokenStream)
     }
 }
 
-fn ts_export(class: &str, ts: Option<&LitStr>) -> TokenStream {
+fn ts_export(class: &str, ts: Option<&Expr>) -> TokenStream {
     let Some(ts) = ts else {
         return TokenStream::new();
     };
@@ -444,7 +566,7 @@ fn ts_export(class: &str, ts: Option<&LitStr>) -> TokenStream {
         "DODO_META_{}_TS_{}_{}",
         crate_name(),
         class,
-        short_hash(&ts.value())
+        short_hash(&quote!(#ts).to_string())
     );
     export_static(
         &meta_symbol,

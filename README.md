@@ -1,16 +1,10 @@
 # dodo-bindgen
 
-> [!WARNING]
-> Work in Progress 🚧 \
-> This documentation is currently incomplete, the code here has very poor quality, and awaits refactoring
-
 `dodo-bindgen` is an FFI bindings generator that simplifies writing Rust libraries for Dodo.
 
 It works by providing procedural macros that create wrappers around native Rust functions and make it FFI-safe. This makes writing FFI libraries easier as it deals with boilerplate code generation so you don't have to.
 
 It also provides a CLI tool that generates a TypeScript module and tries to follow the semantics of your code wherever possible.
-
-This project works along with the `dodo-bindgen-utils` library (to be) published on JSR, which contains utilities for interfacing with Rust's data structures in TypeScript.
 
 This project aims to empower TypeScript development by bridging access to Rust's powerful memory-safe ecosystem.
 
@@ -21,15 +15,14 @@ Add the `dodo-bindgen` crate to your library crate's dependencies (note the spel
 ```toml
 # Cargo.toml
 [dependencies]
-dodo-bindgen = "1.0"
+dodo-bindgen = "2.0"
 ```
 
-Import *everything* from `dodo_bindgen` and use the `dodo_bindgen` attribute macro on a function, implement, or struct item in your source code:
+Use the `dodo_bindgen` attribute macro on a function, implement, or struct item in your source code:
 
 ```rust
 // lib.rs
-// TODO: Drop wildcard import
-use dodo_bindgen::*;
+use dodo_bindgen::dodo_bindgen;
 
 #[dodo_bindgen]
 fn test_1() {
@@ -41,12 +34,6 @@ fn test_2(string: String) -> String {
     format!("{} to Rust!", string)
 }
 ```
-
-> [!NOTE]
->
-> Currently, `dodo-bindgen` only supports a limited set of Rust types that can be idiomatically converted or passed between Rust/Deno contexts. Although eventual support for all possible types is planned.
->
-> See the [limitations](docs/limitations.md) documentation for more info
 
 Next, to generate the bindings and TypeScript code, you must install the CLI tool with the command below:
 
@@ -97,6 +84,10 @@ Hello from Deno to Rust!
 
 For additional code generation options, run `dodo-bindgen --help`
 
+### Primitive types
+
+Numeric types map to `number` (64-bit and pointer-sized integers to `bigint`), `bool` to `boolean` and `char` to a single-character `string`.
+
 ### JavaScript strings
 
 `String` values cross the boundary as `RustString` handles. To work with plain JavaScript strings instead, use `JsStr` (borrowed, parameters only) and `JsString` (owned, parameters and return values):
@@ -111,6 +102,32 @@ fn greet(name: JsStr) -> JsString {
 ```ts
 greet("Deno"); // "Hello, Deno!"
 ```
+
+### Typed arrays
+
+JavaScript typed arrays map to `JsSlice<T>` (borrowed, zero-copy), `JsSliceMut<T>` (borrowed mutably, zero-copy, writes are visible to JavaScript) and `JsVec<T>` (owned; copied from parameters, returned as a fresh typed array). `T` is one of `u8`, `i8`, `u16`, `i16`, `u32`, `i32`, `u64`, `i64`, `f32` or `f64`:
+
+```rust
+#[dodo_bindgen]
+fn scale(mut values: JsSliceMut<f32>, factor: f32) {
+    for value in values.iter_mut() {
+        *value *= factor;
+    }
+}
+
+#[dodo_bindgen]
+fn range(len: u32) -> JsVec<u32> {
+    (0..len).collect()
+}
+```
+
+```ts
+const values = new Float32Array([1, 2, 3]);
+scale(values, 2); // values is now [2, 4, 6]
+range(3); // Uint32Array [0, 1, 2]
+```
+
+Buffers passed to `non_blocking` functions are kept alive until the returned promise settles.
 
 ### Extending foreign types
 
@@ -137,6 +154,7 @@ Additional TypeScript class members can be attached to any exported struct, enum
 
 ```rust
 #[dodo_bindgen(ts = "override toString(): string { return this.into(); }")]
+#[dodo_bindgen(ts = include_str!("my_class.ts"))]
 ```
 
 Every generated class also implements `[Symbol.dispose]`, so instances can be released with `using`.
@@ -144,7 +162,3 @@ Every generated class also implements `[Symbol.dispose]`, so instances can be re
 ## Examples
 
 Check out the [test directory](example/) to see some examples
-
-## Performance
-
-This project improves proc macro performance by [as much as 15x](packages/bench/bench_data.md) over `deno_bindgen`, reducing processing time from ~0.30 ms to ~0.02 ms

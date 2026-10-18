@@ -1,27 +1,33 @@
 import type {
-    RustF64,
     RustFnPtr,
     RustPtr,
     RustPtrMut,
     RustRef,
     RustRefMut,
-    RustU8,
     RustUnsupportedType,
-    RustUsize,
 } from "./rust_type.ts";
-import { RustBox, RustChar, RustPrototype, RustSlice, RustStr } from "./rust_type.ts";
+import { RustBox, RustPrototype, RustSlice, RustStr } from "./rust_type.ts";
 
 export const { symbols } = Deno.dlopen("target/debug/libdodo_bindgen_example.so", {
     __dodo_dodo_bindgen_RustString_drop: { parameters: ["pointer"], result: "void" },
     __dodo_dodo_bindgen_example_Bytes_drop: { parameters: ["pointer"], result: "void" },
     __dodo_dodo_bindgen_example_CustomType_drop: { parameters: ["pointer"], result: "void" },
     __dodo_dodo_bindgen_example_SomeOtherType_drop: { parameters: ["pointer"], result: "void" },
+    __dodo_dodo_bindgen_example_checksum: {
+        parameters: ["buffer"],
+        result: "u64",
+        nonblocking: true,
+    },
     __dodo_dodo_bindgen_example_greet: { parameters: ["buffer"], result: "pointer" },
+    __dodo_dodo_bindgen_example_negate: { parameters: ["buffer"], result: "pointer" },
+    __dodo_dodo_bindgen_example_range: { parameters: ["u32"], result: "pointer" },
+    __dodo_dodo_bindgen_example_scale: { parameters: ["buffer", "f32"], result: "void" },
     __dodo_dodo_bindgen_example_shout: {
         parameters: ["buffer"],
         result: "pointer",
         nonblocking: true,
     },
+    __dodo_dodo_bindgen_example_sum: { parameters: ["buffer"], result: "f64" },
     __dodo_dodo_bindgen_example_test_1: { parameters: [], result: "void" },
     __dodo_dodo_bindgen_example_test_2: { parameters: ["pointer"], result: "pointer" },
     __dodo_dodo_bindgen_example_test_array: { parameters: ["pointer"], result: "pointer" },
@@ -70,8 +76,32 @@ export const { symbols } = Deno.dlopen("target/debug/libdodo_bindgen_example.so"
         parameters: ["pointer"],
         result: "pointer",
     },
-    __dodo_js_string_free: { parameters: ["pointer"], result: "void" },
+    __dodo_js_free: { parameters: ["pointer"], result: "void" },
 });
+
+function __dodo_view(
+    view: ArrayBufferView & { readonly length: number },
+): BigUint64Array<ArrayBuffer> {
+    const ptr = view.length === 0
+        ? 0n
+        : BigInt(
+            Deno.UnsafePointer.value(Deno.UnsafePointer.of(view as ArrayBufferView<ArrayBuffer>)),
+        );
+    return new BigUint64Array([ptr, BigInt(view.length)]);
+}
+
+function __dodo_decode_vec<T extends ArrayBufferView<ArrayBuffer>>(
+    raw: Deno.PointerValue,
+    ctor: new(length: number) => T,
+): T {
+    const view = new Deno.UnsafePointerView(raw!);
+    const out = new ctor(Number(view.getBigUint64(8)));
+    if (out.byteLength > 0) {
+        new Deno.UnsafePointerView(view.getPointer(0)!).copyInto(out);
+    }
+    symbols.__dodo_js_free(raw);
+    return out;
+}
 
 const __dodo_encoder = new TextEncoder();
 const __dodo_decoder = new TextDecoder();
@@ -89,26 +119,28 @@ function __dodo_decode_str(raw: Deno.PointerValue): string {
     const value = len === 0
         ? ""
         : __dodo_decoder.decode(Deno.UnsafePointerView.getArrayBuffer(view.getPointer(0)!, len));
-    symbols.__dodo_js_string_free(raw);
+    symbols.__dodo_js_free(raw);
     return value;
 }
+
+const __dodo_pinned = new Set<unknown[]>();
 
 export class Bytes extends RustPrototype<Bytes> {
     [Symbol.dispose]() {
         if (this.ptr) symbols.__dodo_dodo_bindgen_example_Bytes_drop(this.take());
     }
-    len(): RustUsize {
+    len(): bigint {
         const out = symbols.__dodo_dodo_bindgen_example_Bytes_len(this.ptr);
-        return out! as RustUsize;
+        return out! as bigint;
     }
     static new(): Bytes {
         const out = symbols.__dodo_dodo_bindgen_example_Bytes_new();
         return new Bytes(out!) as Bytes;
     }
-    push(arg_0: RustU8) {
+    push(arg_0: number) {
         const ptr = this.ptr;
         this.ptr = null;
-        symbols.__dodo_dodo_bindgen_example_Bytes_push(ptr, arg_0)!;
+        symbols.__dodo_dodo_bindgen_example_Bytes_push(ptr, arg_0);
         this.ptr = ptr;
     }
 }
@@ -123,7 +155,7 @@ export class CustomType extends RustPrototype<CustomType> {
     test_mut_self(): RustRefMut<CustomType> {
         const ptr = this.ptr;
         this.ptr = null;
-        const out = symbols.__dodo_dodo_bindgen_example_CustomType_test_mut_self(ptr)!;
+        const out = symbols.__dodo_dodo_bindgen_example_CustomType_test_mut_self(ptr);
         this.ptr = ptr;
         return out! as RustRefMut<CustomType>;
     }
@@ -164,9 +196,9 @@ export class RustString extends RustPrototype<RustString> {
         const out = symbols.__dodo_dodo_bindgen_RustString_into(this.ptr);
         return __dodo_decode_str(out);
     }
-    len(): RustUsize {
+    len(): bigint {
         const out = symbols.__dodo_dodo_bindgen_RustString_len(this.ptr);
-        return out! as RustUsize;
+        return out! as bigint;
     }
     static new(): RustString {
         const out = symbols.__dodo_dodo_bindgen_RustString_new();
@@ -175,7 +207,7 @@ export class RustString extends RustPrototype<RustString> {
     push(arg_0: string) {
         const ptr = this.ptr;
         this.ptr = null;
-        symbols.__dodo_dodo_bindgen_RustString_push(ptr, __dodo_encode_str(arg_0))!;
+        symbols.__dodo_dodo_bindgen_RustString_push(ptr, __dodo_encode_str(arg_0));
         this.ptr = ptr;
     }
     override toString(): string {
@@ -187,13 +219,46 @@ export class SomeOtherType extends RustPrototype<SomeOtherType> {
         if (this.ptr) symbols.__dodo_dodo_bindgen_example_SomeOtherType_drop(this.take());
     }
 }
+export async function checksum(arg_0: Uint8Array): Promise<bigint> {
+    const pin_0 = __dodo_view(arg_0);
+    const pinned = [pin_0, arg_0];
+    __dodo_pinned.add(pinned);
+    try {
+        const out = await symbols.__dodo_dodo_bindgen_example_checksum(pin_0);
+        return out! as bigint;
+    } finally {
+        __dodo_pinned.delete(pinned);
+    }
+}
 export function greet(arg_0: string): string {
     const out = symbols.__dodo_dodo_bindgen_example_greet(__dodo_encode_str(arg_0));
     return __dodo_decode_str(out);
 }
+export function negate(arg_0: BigInt64Array): BigInt64Array {
+    const out = symbols.__dodo_dodo_bindgen_example_negate(__dodo_view(arg_0));
+    return __dodo_decode_vec(out, BigInt64Array);
+}
+export function range(arg_0: number): Uint32Array {
+    const out = symbols.__dodo_dodo_bindgen_example_range(arg_0);
+    return __dodo_decode_vec(out, Uint32Array);
+}
+export function scale(arg_0: Float32Array, arg_1: number) {
+    symbols.__dodo_dodo_bindgen_example_scale(__dodo_view(arg_0), arg_1);
+}
 export async function shout(arg_0: string): Promise<string> {
-    const out = await symbols.__dodo_dodo_bindgen_example_shout(__dodo_encode_str(arg_0));
-    return __dodo_decode_str(out);
+    const pin_0 = __dodo_encode_str(arg_0);
+    const pinned = [pin_0, arg_0];
+    __dodo_pinned.add(pinned);
+    try {
+        const out = await symbols.__dodo_dodo_bindgen_example_shout(pin_0);
+        return __dodo_decode_str(out);
+    } finally {
+        __dodo_pinned.delete(pinned);
+    }
+}
+export function sum(arg_0: Float64Array): number {
+    const out = symbols.__dodo_dodo_bindgen_example_sum(__dodo_view(arg_0));
+    return out! as number;
 }
 export function test_1() {
     symbols.__dodo_dodo_bindgen_example_test_1();
@@ -210,13 +275,13 @@ export function test_bool(arg_0: boolean): boolean {
     const out = symbols.__dodo_dodo_bindgen_example_test_bool(arg_0);
     return out! as boolean;
 }
-export function test_box(arg_0: RustBox<RustU8>): RustBox<RustU8> {
+export function test_box(arg_0: RustBox<number>): RustBox<number> {
     const out = symbols.__dodo_dodo_bindgen_example_test_box(arg_0.take());
-    return new RustBox<RustU8>(out!) as RustBox<RustU8>;
+    return new RustBox<number>(out!) as RustBox<number>;
 }
-export function test_char(arg_0: RustChar): RustChar {
-    const out = symbols.__dodo_dodo_bindgen_example_test_char(arg_0.get());
-    return new RustChar(out!) as RustChar;
+export function test_char(arg_0: string): string {
+    const out = symbols.__dodo_dodo_bindgen_example_test_char(arg_0.codePointAt(0)!);
+    return String.fromCodePoint(out);
 }
 export function test_empty() {
     symbols.__dodo_dodo_bindgen_example_test_empty();
@@ -227,33 +292,33 @@ export function test_fn_ptr(
     const out = symbols.__dodo_dodo_bindgen_example_test_fn_ptr(arg_0);
     return out! as RustFnPtr<"extern \"C\" fn(u8) -> u8">;
 }
-export function test_mut(arg_0: RustRefMut<RustU8>): RustRefMut<RustU8> {
+export function test_mut(arg_0: RustRefMut<number>): RustRefMut<number> {
     const out = symbols.__dodo_dodo_bindgen_example_test_mut(arg_0);
-    return out! as RustRefMut<RustU8>;
+    return out! as RustRefMut<number>;
 }
-export function test_numeric(arg_0: RustF64): RustF64 {
+export function test_numeric(arg_0: number): number {
     const out = symbols.__dodo_dodo_bindgen_example_test_numeric(arg_0);
-    return out! as RustF64;
+    return out! as number;
 }
 export function test_path(arg_0: RustString): RustString {
     const out = symbols.__dodo_dodo_bindgen_example_test_path(arg_0.take());
     return new RustString(out!) as RustString;
 }
-export function test_ptr(arg_0: RustPtr<RustU8>): RustPtr<RustU8> {
+export function test_ptr(arg_0: RustPtr<number>): RustPtr<number> {
     const out = symbols.__dodo_dodo_bindgen_example_test_ptr(arg_0);
-    return out! as RustPtr<RustU8>;
+    return out! as RustPtr<number>;
 }
-export function test_ptr_mut(arg_0: RustPtrMut<RustU8>): RustPtrMut<RustU8> {
+export function test_ptr_mut(arg_0: RustPtrMut<number>): RustPtrMut<number> {
     const out = symbols.__dodo_dodo_bindgen_example_test_ptr_mut(arg_0);
-    return out! as RustPtrMut<RustU8>;
+    return out! as RustPtrMut<number>;
 }
-export function test_ref(arg_0: RustRef<RustU8>): RustRef<RustU8> {
+export function test_ref(arg_0: RustRef<number>): RustRef<number> {
     const out = symbols.__dodo_dodo_bindgen_example_test_ref(arg_0);
-    return out! as RustRef<RustU8>;
+    return out! as RustRef<number>;
 }
-export function test_slice(arg_0: RustSlice<RustU8>): RustSlice<RustU8> {
+export function test_slice(arg_0: RustSlice<number>): RustSlice<number> {
     const out = symbols.__dodo_dodo_bindgen_example_test_slice(arg_0.take());
-    return new RustSlice<RustU8>(out!) as RustSlice<RustU8>;
+    return new RustSlice<number>(out!) as RustSlice<number>;
 }
 export function test_str(arg_0: RustStr): RustStr {
     const out = symbols.__dodo_dodo_bindgen_example_test_str(arg_0.take());

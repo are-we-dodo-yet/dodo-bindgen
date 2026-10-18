@@ -195,12 +195,26 @@ mod tests {
 
     #[test]
     fn test_print() {
-        let ffi_function = FfiFunction {
+        let mut ffi_lib = FfiLib {
+            dylib_path: "lib.so".to_string(),
+            export: true,
+            ..FfiLib::default()
+        };
+        ffi_lib.interface.push_fn(FfiFunction {
             ident: format_ident!("some_symbol"),
             inputs: vec![FfiType::Pointer, FfiType::U8],
             output: FfiType::Void,
             non_blocking: false,
-        };
-        println!("{}", ffi_function.to_token_stream().to_string());
+        });
+        ffi_lib.interface.push_fn(FfiFunction {
+            ident: format_ident!("slow_symbol"),
+            inputs: vec![FfiType::Buffer],
+            output: FfiType::U64,
+            non_blocking: true,
+        });
+        let eager = ffi_lib.to_token_stream().to_string();
+        ffi_lib.lazy = true;
+        let lazy = ffi_lib.to_token_stream().to_string();
+        insta::assert_snapshot!(crate::TsFormat::format(format!("{eager}\n{lazy}")));
     }
 }

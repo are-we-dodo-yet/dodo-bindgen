@@ -1,8 +1,11 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 
+use crate::ffi::FfiSymbol;
 use crate::util::*;
-use crate::{ClassDefs, FfiFunction, FfiLib, FfiType, FunctionDefs, RustTypeDefs, TsFormat, UserDefinedDefs};
-use dodo_bindgen_rust_ir::{Item, ItemClass, ItemFn, ItemMethod, ItemTs, Type, tag};
+use crate::{
+    ClassDefs, FfiFunction, FfiLib, FfiType, FunctionDefs, RustTypeDefs, TsFormat, UserDefinedDefs,
+};
+use dodo_bindgen_rust_ir::{Item, ItemClass, ItemFn, ItemHelper, ItemMethod, ItemTs, Type};
 use syn::Ident;
 
 use super::fn_::ItemFnExt as _;
@@ -25,29 +28,14 @@ pub struct TsModule {
     pub functions: FunctionDefs,
     pub class_defs: ClassDefs,
     pub class_types: HashMap<Type, Ident>,
-    pub uses_js_string: bool,
+    pub used_helpers: BTreeSet<String>,
+    pub uses_pin: bool,
+    pub runtime: String,
+    pub helpers: String,
 }
 
-const JS_STRING_HELPERS: &str = r#"
-const __dodo_encoder = new TextEncoder();
-const __dodo_decoder = new TextDecoder();
-
-function __dodo_encode_str(value: string): Uint8Array<ArrayBuffer> {
-    const buffer = new Uint8Array(8 + value.length * 3);
-    const { written } = __dodo_encoder.encodeInto(value, buffer.subarray(8));
-    new DataView(buffer.buffer).setBigUint64(0, BigInt(written), true);
-    return buffer;
-}
-
-function __dodo_decode_str(raw: Deno.PointerValue): string {
-    const view = new Deno.UnsafePointerView(raw!);
-    const len = Number(view.getBigUint64(8));
-    const value = len === 0
-        ? ""
-        : __dodo_decoder.decode(Deno.UnsafePointerView.getArrayBuffer(view.getPointer(0)!, len));
-    symbols.__dodo_js_string_free(raw);
-    return value;
-}
+const PIN_HELPERS: &str = r#"
+const __dodo_pinned = new Set<unknown[]>();
 "#;
 
 // TODO: use buffer where possible to handle large projects
@@ -135,12 +123,14 @@ impl TsModule {
         let mut methods = Vec::new();
         let mut fns = Vec::new();
         let mut snippets = Vec::new();
+        let mut helpers = Vec::new();
         for item in items {
             match item {
                 Item::Fn(item_fn) => fns.push(item_fn),
                 Item::Method(item_method) => methods.push(item_method),
                 Item::Class(item_class) => classes.push(item_class),
                 Item::Ts(item_ts) => snippets.push(item_ts),
+                Item::Helper(item_helper) => helpers.push(item_helper),
             }
         }
 
@@ -196,18 +186,55 @@ impl TsModule {
                 .push(code);
         }
 
-        if self.uses_js_string {
-            self.ffi_lib.interface.push_fn(FfiFunction {
-                ident: format_ident!("{}", tag::JS_STRING_FREE_SYMBOL),
-                inputs: vec![FfiType::Pointer],
-                output: FfiType::Void,
-                non_blocking: false,
-            });
+        self.add_helpers(helpers);
+    }
+
+    fn add_helpers(&mut self, helpers: Vec<ItemHelper>) {
+        let mut seen = HashSet::new();
+        for ItemHelper {
+            id,
+            runtime,
+            code,
+            symbols,
+        } in helpers
+        {
+            let used = runtime || id.is_empty() || self.used_helpers.contains(&id);
+            if !used || (!id.is_empty() && !seen.insert(id)) {
+                continue;
+            }
+            for symbol in symbols {
+                let ident = format_ident!("{}", symbol.name);
+                let exists = self.ffi_lib.interface.symbols.iter().any(|existing| {
+                    let FfiSymbol::Function(existing) = existing;
+                    existing.ident == ident
+                });
+                if !exists {
+                    self.ffi_lib.interface.push_fn(FfiFunction {
+                        ident,
+                        inputs: symbol.inputs.into_iter().map(FfiType::from).collect(),
+                        output: FfiType::from(symbol.output),
+                        non_blocking: false,
+                    });
+                }
+            }
+            let target = if runtime { &mut self.runtime } else { &mut self.helpers };
+            target.push('\n');
+            target.push_str(&code);
+        }
+
+        for id in &self.used_helpers {
+            if !seen.contains(id) {
+                eprintln!("warning: TypeScript helper `{id}` is used but no crate defines it");
+            }
         }
     }
 
-    fn helpers(&self) -> &'static str {
-        if self.uses_js_string { JS_STRING_HELPERS } else { "" }
+    fn helpers(&self) -> String {
+        let mut helpers = self.helpers.clone();
+        if self.uses_pin {
+            helpers.push_str(PIN_HELPERS);
+        }
+        helpers
     }
 
     /// Generate a single typescript module with rust type definitions inlined
@@ -215,14 +242,13 @@ impl TsModule {
         let helpers = self.helpers();
         let TsModule {
             ffi_lib,
-            type_defs,
             user_defs,
             functions,
             class_defs,
+            runtime: type_defs,
             ..
         } = self;
 
-        let type_defs = type_defs.print_inline();
         let ffi_lib = ffi_lib.to_token_stream().to_string();
         let user_defs = user_defs.to_token_stream().to_string();
         let functions = functions.to_token_stream().to_string();
@@ -250,12 +276,13 @@ impl TsModule {
             user_defs,
             functions,
             class_defs,
+            runtime,
             ..
         } = self;
         ffi_lib.export = true;
 
         let mut type_defs_builder = String::from("// deno-lint-ignore-file\n");
-        type_defs_builder.push_str(&type_defs.print_inline());
+        type_defs_builder.push_str(&runtime);
         let (type_defs, imports) = type_defs.print_separate(type_defs_builder, type_defs_name);
 
         let ffi_lib = ffi_lib.to_token_stream().to_string();

@@ -42,6 +42,7 @@ clap = { version = "4.5", features = ["derive"] }
 inquire = "0.7.5"
 cargo_metadata = "0.18.1"
 object = { version = "0.39", default-features = false, features = ["read", "std"] }
+insta = "1"
 
 [profile.release-minimal]
 inherits = "release"

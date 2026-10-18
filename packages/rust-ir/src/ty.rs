@@ -9,7 +9,6 @@ pub enum Type {
     Void,
     Numeric(TypeNumeric),
     Bool,
-    Char,
     FnPtr {
         inputs: Vec<Type>,
         output: Box<Type>,
@@ -33,7 +32,12 @@ pub enum Type {
         name: String,
     },
     Opaque,
-    JsString,
+    Custom {
+        ts_type: String,
+        to_rust: String,
+        from_rust: String,
+        helper: String,
+    },
 }
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash)]
@@ -87,7 +91,6 @@ impl fmt::Display for Type {
             Type::Void => f.write_str("()"),
             Type::Numeric(numeric) => write!(f, "{numeric}"),
             Type::Bool => f.write_str("bool"),
-            Type::Char => f.write_str("char"),
             Type::FnPtr { inputs, output } => {
                 f.write_str("extern \"C\" fn(")?;
                 list(f, inputs)?;
@@ -117,7 +120,7 @@ impl fmt::Display for Type {
             },
             Type::Object { module_path, name } => write!(f, "{module_path}::{name}"),
             Type::Opaque => f.write_str("Opaque<_>"),
-            Type::JsString => f.write_str("JsString"),
+            Type::Custom { ts_type, .. } => f.write_str(ts_type),
         }
     }
 }

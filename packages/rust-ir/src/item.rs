@@ -9,6 +9,7 @@ pub enum Item {
     Method(ItemMethod),
     Class(ItemClass),
     Ts(ItemTs),
+    Helper(ItemHelper),
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -57,4 +58,19 @@ pub struct ItemClass {
 pub struct ItemTs {
     pub class: String,
     pub code: String,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct ItemHelper {
+    pub id: String,
+    pub runtime: bool,
+    pub code: String,
+    pub symbols: Vec<HelperSymbol>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct HelperSymbol {
+    pub name: String,
+    pub inputs: Vec<Abi>,
+    pub output: Abi,
 }

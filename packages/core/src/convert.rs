@@ -34,6 +34,15 @@ pub trait Lower: Describe + Sized {
     fn lower(self) -> Self::Abi;
 }
 
+pub const fn custom(ts_type: &str, to_rust: &str, from_rust: &str, helper: &str) -> MetaBuf {
+    MetaBuf::new()
+        .u8(tag::ty::CUSTOM)
+        .str(ts_type)
+        .str(to_rust)
+        .str(from_rust)
+        .str(helper)
+}
+
 pub struct Opaque<T>(pub T);
 
 #[allow(clippy::missing_safety_doc)]
@@ -86,7 +95,7 @@ primitive! {
 }
 
 impl Describe for char {
-    const META: MetaBuf = MetaBuf::new().u8(tag::ty::CHAR);
+    const META: MetaBuf = custom("string", "{}.codePointAt(0)!", "String.fromCodePoint({})", "");
 }
 
 impl Lift for char {
@@ -404,6 +413,36 @@ mod tests {
                 elem: Box::new(Type::Numeric(TypeNumeric::U8)),
                 len: 8
             }
+        );
+    }
+
+    fn custom_type(ts_type: &str, to_rust: &str, from_rust: &str, helper: &str) -> Type {
+        Type::Custom {
+            ts_type: ts_type.to_string(),
+            to_rust: to_rust.to_string(),
+            from_rust: from_rust.to_string(),
+            helper: helper.to_string(),
+        }
+    }
+
+    #[test]
+    fn describes_custom_types() {
+        assert_eq!(
+            ty_of::<char>(),
+            custom_type("string", "{}.codePointAt(0)!", "String.fromCodePoint({})", "")
+        );
+        assert_eq!(
+            ty_of::<crate::JsString>(),
+            custom_type("string", "__dodo_encode_str({})", "__dodo_decode_str({})", "js_string")
+        );
+        assert_eq!(
+            ty_of::<crate::JsVec<f64>>(),
+            custom_type(
+                "Float64Array",
+                "__dodo_view({})",
+                "__dodo_decode_vec({}, Float64Array)",
+                "js_array"
+            )
         );
     }
 

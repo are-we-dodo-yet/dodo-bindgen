@@ -31,7 +31,6 @@ pub enum RustType {
     Void,
     Numeric(RustTypeNumeric),
     Boolean,
-    Char,
     FnPtr(String), // pointer object containing actual reference value and signature value
     Ptr(Box<RustType>),
     PtrMut(Box<RustType>),
@@ -44,7 +43,28 @@ pub enum RustType {
     Tuple(Vec<RustType>),
     UserDefined(Ident),
     Unsupported, // generic deno pointer object
-    JsString,
+    Custom {
+        ts_type: String,
+        to_rust: String,
+        from_rust: String,
+    },
+}
+
+fn numeric(type_numeric: TypeNumeric) -> RustTypeNumeric {
+    match type_numeric {
+        TypeNumeric::U8 => RustTypeNumeric::U8,
+        TypeNumeric::U16 => RustTypeNumeric::U16,
+        TypeNumeric::U32 => RustTypeNumeric::U32,
+        TypeNumeric::I8 => RustTypeNumeric::I8,
+        TypeNumeric::I16 => RustTypeNumeric::I16,
+        TypeNumeric::I32 => RustTypeNumeric::I32,
+        TypeNumeric::F32 => RustTypeNumeric::F32,
+        TypeNumeric::F64 => RustTypeNumeric::F64,
+        TypeNumeric::U64 => RustTypeNumeric::U64,
+        TypeNumeric::I64 => RustTypeNumeric::I64,
+        TypeNumeric::Usize => RustTypeNumeric::Usize,
+        TypeNumeric::Isize => RustTypeNumeric::Isize,
+    }
 }
 
 /* -------------------------------------------------------------------------- */
@@ -83,29 +103,8 @@ impl TypeExt for Type {
         let type_defs = &mut module.type_defs;
         match self {
             Type::Void => RustType::Void,
-            Type::Numeric(type_numeric) => {
-                let (list, numeric) = match type_numeric {
-                    TypeNumeric::U8 => (RustTypeList::U8, RustTypeNumeric::U8),
-                    TypeNumeric::U16 => (RustTypeList::U16, RustTypeNumeric::U16),
-                    TypeNumeric::U32 => (RustTypeList::U32, RustTypeNumeric::U32),
-                    TypeNumeric::I8 => (RustTypeList::I8, RustTypeNumeric::I8),
-                    TypeNumeric::I16 => (RustTypeList::I16, RustTypeNumeric::I16),
-                    TypeNumeric::I32 => (RustTypeList::I32, RustTypeNumeric::I32),
-                    TypeNumeric::F32 => (RustTypeList::F32, RustTypeNumeric::F32),
-                    TypeNumeric::F64 => (RustTypeList::F64, RustTypeNumeric::F64),
-                    TypeNumeric::U64 => (RustTypeList::U64, RustTypeNumeric::U64),
-                    TypeNumeric::I64 => (RustTypeList::I64, RustTypeNumeric::I64),
-                    TypeNumeric::Usize => (RustTypeList::Usize, RustTypeNumeric::Usize),
-                    TypeNumeric::Isize => (RustTypeList::Isize, RustTypeNumeric::Isize),
-                };
-                type_defs.insert(list);
-                RustType::Numeric(numeric)
-            },
+            Type::Numeric(type_numeric) => RustType::Numeric(numeric(type_numeric)),
             Type::Bool => RustType::Boolean,
-            Type::Char => {
-                type_defs.insert(RustTypeList::Char);
-                RustType::Char
-            },
             fn_ptr @ Type::FnPtr { .. } => {
                 type_defs.insert(RustTypeList::FnPtr);
                 RustType::FnPtr(fn_ptr.to_string())
@@ -151,9 +150,20 @@ impl TypeExt for Type {
                 module.user_defs.insert(ident.clone());
                 RustType::UserDefined(ident)
             },
-            Type::JsString => {
-                module.uses_js_string = true;
-                RustType::JsString
+            Type::Custom {
+                ts_type,
+                to_rust,
+                from_rust,
+                helper,
+            } => {
+                if !helper.is_empty() {
+                    module.used_helpers.insert(helper);
+                }
+                RustType::Custom {
+                    ts_type,
+                    to_rust,
+                    from_rust,
+                }
             },
             Type::String | Type::Array { .. } | Type::Opaque => {
                 type_defs.insert(RustTypeList::Unsupported);
@@ -212,28 +222,33 @@ mod transform_tests {
             RustType::FnPtr("extern \"C\" fn(u8) -> u8".to_string())
         );
     }
+
+    #[test]
+    fn test_custom_records_helper() {
+        let mut module = TsModule::default();
+        let ty = Type::Custom {
+            ts_type: "string".to_string(),
+            to_rust: "encode({})".to_string(),
+            from_rust: "decode({})".to_string(),
+            helper: "codec".to_string(),
+        };
+        assert!(matches!(ty.unwrap(&mut module), RustType::Custom { .. }));
+        assert!(module.used_helpers.contains("codec"));
+    }
 }
 
 /* -------------------------------------------------------------------------- */
 
 // MARK: print
 
-#[rustfmt::skip]
 impl ToTokens for RustTypeNumeric {
     fn to_tokens(&self, tokens: &mut TokenStream) {
         tokens.extend(match self {
-            RustTypeNumeric::U8    => quote! { RustU8 },
-            RustTypeNumeric::U16   => quote! { RustU16 },
-            RustTypeNumeric::U32   => quote! { RustU32 },
-            RustTypeNumeric::I8    => quote! { RustI8 },
-            RustTypeNumeric::I16   => quote! { RustI16 },
-            RustTypeNumeric::I32   => quote! { RustI32 },
-            RustTypeNumeric::F32   => quote! { RustF32 },
-            RustTypeNumeric::F64   => quote! { RustF64 },
-            RustTypeNumeric::U64   => quote! { RustU64 },
-            RustTypeNumeric::I64   => quote! { RustI64 },
-            RustTypeNumeric::Usize => quote! { RustUsize },
-            RustTypeNumeric::Isize => quote! { RustIsize },
+            RustTypeNumeric::U64
+            | RustTypeNumeric::I64
+            | RustTypeNumeric::Usize
+            | RustTypeNumeric::Isize => quote! { bigint },
+            _ => quote! { number },
         });
     }
 }
@@ -253,7 +268,6 @@ impl ToTokens for RustType {
             RustType::Void => quote! { void },
             RustType::Numeric(ts_type_numeric) => ts_type_numeric.to_token_stream(),
             RustType::Boolean => quote! { boolean },
-            RustType::Char => quote! { RustChar },
             RustType::FnPtr(sig) => quote! { RustFnPtr<#sig> },
             RustType::Ptr(elem) =>
             get_str_or_slice(elem, quote! { RustPtr<#elem> }),
@@ -271,7 +285,7 @@ impl ToTokens for RustType {
             RustType::Tuple(elem) => quote! { RustTuple<[#(#elem),*]> },
             RustType::UserDefined(ident) => quote! { #ident },
             RustType::Unsupported => quote! { RustUnsupportedType },
-            RustType::JsString => quote! { string },
+            RustType::Custom { ts_type, .. } => raw(ts_type.as_str()).to_token_stream(),
         });
     }
 }
@@ -324,19 +338,6 @@ impl ToTokens for UserDefinedDefs {
 
 #[derive(Clone, Debug, Eq, PartialEq, Ord, PartialOrd)]
 enum RustTypeList {
-    U8,
-    U16,
-    U32,
-    I8,
-    I16,
-    I32,
-    F32,
-    F64,
-    U64,
-    Usize,
-    I64,
-    Isize,
-    Char,
     FnPtr,
     Ptr,
     PtrMut,
@@ -357,19 +358,6 @@ enum RustTypeList {
 impl ToTokens for RustTypeList {
     fn to_tokens(&self, tokens: &mut TokenStream) {
         tokens.extend(match self {
-            RustTypeList::U8 => quote! { RustU8 },
-            RustTypeList::U16 => quote! { RustU16 },
-            RustTypeList::U32 => quote! { RustU32 },
-            RustTypeList::I8 => quote! { RustI8 },
-            RustTypeList::I16 => quote! { RustI16 },
-            RustTypeList::I32 => quote! { RustI32 },
-            RustTypeList::F32 => quote! { RustF32 },
-            RustTypeList::F64 => quote! { RustF64 },
-            RustTypeList::U64 => quote! { RustU64 },
-            RustTypeList::Usize => quote! { RustUsize },
-            RustTypeList::I64 => quote! { RustI64 },
-            RustTypeList::Isize => quote! { RustIsize },
-            RustTypeList::Char => quote! { RustChar },
             RustTypeList::FnPtr => quote! { RustFnPtr },
             RustTypeList::Ptr => quote! { RustPtr },
             RustTypeList::PtrMut => quote! { RustPtrMut },
@@ -382,28 +370,6 @@ impl ToTokens for RustTypeList {
             RustTypeList::Tuple => quote! { RustTuple },
             RustTypeList::Unsupported => quote! { RustUnsupportedType },
         });
-    }
-}
-
-/* -------------------------------------------------------------------------- */
-
-struct FileStr<'a> {
-    store: &'a str,
-}
-impl<'a> FileStr<'a> {
-    fn new(source: &'a str) -> Self {
-        Self { store: source }
-    }
-    /// Extract a string slice matched between a start and end marker and return
-    /// the inner module as a String
-    fn slice_between(self, start_marker: &'a str, end_marker: &'a str) -> &'a str {
-        self.store
-            .split(start_marker)
-            .nth(1)
-            .expect("failed to match a start marker")
-            .split(end_marker)
-            .next()
-            .expect("start marker is missing a closing delimiter")
     }
 }
 
@@ -426,23 +392,6 @@ impl RustTypeDefs {
 }
 
 impl RustTypeDefs {
-    /// Print rust types inline
-    pub fn print_inline(&self) -> String {
-        const CONTENT_START: &str = "// <!-- deno-bindgen2-content-start -->\n";
-        const CONTENT_END: &str = "// <!-- deno-bindgen2-content-end -->\n";
-        const ALT_START: &str = "// <!-- deno-bindgen2-alt-type-start -->\n";
-        const ALT_END: &str = "// <!-- deno-bindgen2-alt-type-end -->\n";
-
-        let util_file = include_str!("../ts/util.ts");
-        let core_file = include_str!("../ts/core.ts");
-
-        let mut module = String::new();
-        module.push_str(FileStr::new(util_file).slice_between(CONTENT_START, CONTENT_END));
-        module.push_str(FileStr::new(core_file).slice_between(CONTENT_START, CONTENT_END));
-        module.push_str(FileStr::new(core_file).slice_between(ALT_START, ALT_END));
-        module
-    }
-
     /// Print rust types as a new file, along with an import statement
     pub fn print_separate(
         &self,
@@ -450,12 +399,11 @@ impl RustTypeDefs {
         type_defs_name: &str,
     ) -> (String, String) {
         let mut type_imports = Vec::new();
-        let mut class_imports = Vec::new();
+        let mut class_imports = vec![quote! { RustPrototype }];
 
         for ty in &self.store {
             match ty {
-                RustTypeList::Char
-                | RustTypeList::Box
+                RustTypeList::Box
                 | RustTypeList::Str
                 | RustTypeList::Slice
                 | RustTypeList::Vec
@@ -464,50 +412,33 @@ impl RustTypeDefs {
             };
         }
 
-        if type_imports.is_empty() && class_imports.is_empty() {
-            (String::new(), String::new())
-        } else {
-            class_imports.push(quote! { RustPrototype });
-
-            type_defs.push_str(
-                TsFormat::format(
-                    quote! {
-
-                        export type { #(#type_imports),* };
-                        export { #(#class_imports),* };
-
-                    }
-                    .to_string(),
-                )
-                .as_str(),
-            );
-
-            let type_defs_name = format!("./{type_defs_name}");
-            let imports = TsFormat::format(
+        type_defs.push_str(
+            TsFormat::format(
                 quote! {
-                    import type { #(#type_imports),* } from #type_defs_name;
-                    import { #(#class_imports),* } from #type_defs_name;
+
+                    export type { #(#type_imports),* };
+                    export { #(#class_imports),* };
+
                 }
                 .to_string(),
-            );
+            )
+            .as_str(),
+        );
 
-            (type_defs, imports)
-        }
-    }
-}
+        let type_defs_name = format!("./{type_defs_name}");
+        let type_imports = if type_imports.is_empty() {
+            TokenStream::new()
+        } else {
+            quote! { import type { #(#type_imports),* } from #type_defs_name; }
+        };
+        let imports = TsFormat::format(
+            quote! {
+                #type_imports
+                import { #(#class_imports),* } from #type_defs_name;
+            }
+            .to_string(),
+        );
 
-/* -------------------------------------------------------------------------- */
-
-// MARK: print tests
-
-#[cfg(test)]
-mod print_tests {
-    use super::*;
-
-    #[test]
-    fn test_include_str() {
-        let module = RustTypeDefs::default().print_inline();
-        assert!(module.contains("abstract class RustPrototype"));
-        assert!(!module.contains("class RustString"));
+        (type_defs, imports)
     }
 }

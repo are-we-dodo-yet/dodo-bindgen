@@ -1,12 +1,11 @@
 pub const SCHEMA_VERSION: u8 = 1;
 
-pub const JS_STRING_FREE_SYMBOL: &str = "__dodo_js_string_free";
-
 pub mod kind {
     pub const FN: u8 = 1;
     pub const METHOD: u8 = 2;
     pub const CLASS: u8 = 3;
     pub const TS: u8 = 4;
+    pub const HELPER: u8 = 5;
 }
 
 pub mod receiver {
@@ -18,6 +17,7 @@ pub mod receiver {
 
 pub mod flag {
     pub const NON_BLOCKING: u8 = 1;
+    pub const RUNTIME: u8 = 1;
 }
 
 pub mod ty {
@@ -35,7 +35,6 @@ pub mod ty {
     pub const F32: u8 = 11;
     pub const F64: u8 = 12;
     pub const BOOL: u8 = 13;
-    pub const CHAR: u8 = 14;
     pub const STR: u8 = 15;
     pub const STRING: u8 = 16;
     pub const VEC: u8 = 17;
@@ -50,7 +49,7 @@ pub mod ty {
     pub const ARRAY: u8 = 26;
     pub const OBJECT: u8 = 27;
     pub const OPAQUE: u8 = 28;
-    pub const JS_STRING: u8 = 29;
+    pub const CUSTOM: u8 = 29;
 }
 
 pub mod abi {

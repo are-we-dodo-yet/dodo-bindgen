@@ -1,0 +1,15 @@
+---
+source: packages/codegen/src/fn_.rs
+expression: "TsFormat::format(module.functions.to_token_stream().to_string())"
+---
+export async function test_fn(arg_0: Uint8Array, arg_1: string): Promise<void> {
+    const pin_0 = __dodo_view(arg_0);
+    const pin_1 = __dodo_encode_str(arg_1);
+    const pinned = [pin_0, arg_0, pin_1, arg_1];
+    __dodo_pinned.add(pinned);
+    try {
+        await symbols.__dodo_crate_test_fn(pin_0, pin_1);
+    } finally {
+        __dodo_pinned.delete(pinned);
+    }
+}

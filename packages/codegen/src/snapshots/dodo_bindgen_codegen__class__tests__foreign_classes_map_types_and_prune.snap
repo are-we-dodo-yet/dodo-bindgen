@@ -1,0 +1,24 @@
+---
+source: packages/codegen/src/class.rs
+expression: generate(items)
+---
+// deno-lint-ignore-file
+
+const { symbols } = Deno.dlopen("lib.so", {
+    __dodo_crate_RustString_drop: { parameters: ["pointer"], result: "void" },
+    __dodo_crate_echo: { parameters: ["pointer"], result: "void" },
+    __dodo_crate_RustString_new: { parameters: [], result: "pointer" },
+});
+
+export class RustString extends RustPrototype<RustString> {
+    [Symbol.dispose]() {
+        if (this.ptr) symbols.__dodo_crate_RustString_drop(this.take());
+    }
+    static new(): RustString {
+        const out = symbols.__dodo_crate_RustString_new();
+        return new RustString(out!) as RustString;
+    }
+}
+export function echo(arg_0: RustBox<RustString>) {
+    symbols.__dodo_crate_echo(arg_0.take());
+}

@@ -1,0 +1,8 @@
+---
+source: packages/codegen/src/fn_.rs
+expression: "print(func(vec![], Type::Void, Abi::Void))"
+---
+const { symbols } = Deno.dlopen("", { __dodo_crate_test_fn: { parameters: [], result: "void" } });
+export function test_fn() {
+    symbols.__dodo_crate_test_fn();
+}

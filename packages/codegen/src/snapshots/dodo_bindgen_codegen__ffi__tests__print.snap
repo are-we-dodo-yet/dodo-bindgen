@@ -1,0 +1,17 @@
+---
+source: packages/codegen/src/ffi.rs
+expression: "crate::TsFormat::format(format!(\"{eager}\\n{lazy}\"))"
+---
+export const { symbols } = Deno.dlopen("lib.so", {
+    some_symbol: { parameters: ["pointer", "u8"], result: "void" },
+    slow_symbol: { parameters: ["buffer"], result: "u64", nonblocking: true },
+});
+let symbols: any;
+export function load(path: string = "lib.so") {
+    const { dlopen } = Deno;
+    const { symbols: symbols_ } = dlopen(path, {
+        some_symbol: { parameters: ["pointer", "u8"], result: "void" },
+        slow_symbol: { parameters: ["buffer"], result: "u64", nonblocking: true },
+    });
+    symbols = symbols_;
+}

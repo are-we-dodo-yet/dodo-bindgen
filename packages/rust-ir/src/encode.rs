@@ -58,6 +58,23 @@ impl MetaBuf {
         self.u16(bytes.len() as u16).extend(bytes)
     }
 
+    pub const fn strs(mut self, parts: &[&str]) -> Self {
+        let mut len = 0;
+        let mut i = 0;
+        while i < parts.len() {
+            len += parts[i].len();
+            i += 1;
+        }
+        assert!(len <= u16::MAX as usize, "dodo-bindgen metadata string too long");
+        self = self.u16(len as u16);
+        let mut i = 0;
+        while i < parts.len() {
+            self = self.extend(parts[i].as_bytes());
+            i += 1;
+        }
+        self
+    }
+
     pub const fn concat(self, other: MetaBuf) -> Self {
         let (bytes, _) = other.bytes.split_at(other.len);
         self.extend(bytes)

@@ -118,6 +118,33 @@ fn shout(text: JsString) -> JsString {
 }
 
 #[dodo_bindgen]
+fn sum(values: JsSlice<f64>) -> f64 {
+    values.iter().sum()
+}
+
+#[dodo_bindgen]
+fn scale(mut values: JsSliceMut<f32>, factor: f32) {
+    for value in values.iter_mut() {
+        *value *= factor;
+    }
+}
+
+#[dodo_bindgen]
+fn range(len: u32) -> JsVec<u32> {
+    (0..len).collect()
+}
+
+#[dodo_bindgen]
+fn negate(values: JsVec<i64>) -> JsVec<i64> {
+    values.iter().map(|value| -value).collect()
+}
+
+#[dodo_bindgen(non_blocking)]
+fn checksum(bytes: JsSlice<u8>) -> u64 {
+    bytes.iter().map(|&byte| byte as u64).sum()
+}
+
+#[dodo_bindgen]
 struct CustomType {}
 
 #[dodo_bindgen(

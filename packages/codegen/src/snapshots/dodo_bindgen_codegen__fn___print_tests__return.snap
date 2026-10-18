@@ -1,0 +1,9 @@
+---
+source: packages/codegen/src/fn_.rs
+expression: "print(func(vec![arg(u8_ty.clone(), Abi::U8)], u8_ty, Abi::U8))"
+---
+const { symbols } = Deno.dlopen("", { __dodo_crate_test_fn: { parameters: ["u8"], result: "u8" } });
+export function test_fn(arg_0: number): number {
+    const out = symbols.__dodo_crate_test_fn(arg_0);
+    return out! as number;
+}

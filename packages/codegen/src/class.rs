@@ -18,7 +18,6 @@ pub struct ClassDefs {
 
 impl ClassDefs {
     pub fn print(&self) -> String {
-        let mut snippets = Vec::new();
         let mut tokens = proc_macro2::TokenStream::new();
 
         for (ident, class) in &self.store {
@@ -32,30 +31,21 @@ impl ClassDefs {
                 }
             });
             let methods = class.methods.iter().map(TsMethod::print);
-            let placeholders = class
+            let snippets = class
                 .snippets
                 .iter()
-                .map(|snippet| {
-                    let placeholder = format_ident!("__dodo_ts_snippet_{}__", snippets.len());
-                    snippets.push((placeholder.to_string(), snippet.as_str()));
-                    placeholder
-                })
-                .collect::<Vec<_>>();
+                .map(|snippet| raw(format!("\n{snippet}\n")));
 
             tokens.extend(quote! {
                 export class #ident extends RustPrototype<#ident> {
                     #dispose
                     #(#methods)*
-                    #(#placeholders)*
+                    #(#snippets)*
                 }
             });
         }
 
-        let mut out = tokens.to_string();
-        for (placeholder, snippet) in snippets {
-            out = out.replacen(&placeholder, &format!("\n{snippet}\n"), 1);
-        }
-        out
+        tokens.to_string()
     }
 }
 
@@ -65,11 +55,15 @@ impl ClassDefs {
 
 #[cfg(test)]
 mod tests {
-    use crate::{CodegenOpts, TsFormat, TsModule};
+    use crate::{CodegenOpts, TsModule};
     use dodo_bindgen_rust_ir::{
-        Abi, Arg, Item, ItemClass, ItemFn, ItemMethod, ItemTs, Receiver, Type,
+        Abi, Arg, HelperSymbol, Item, ItemClass, ItemFn, ItemHelper, ItemMethod, ItemTs, Receiver,
+        Type, TypeNumeric,
     };
-    use quote::ToTokens;
+
+    fn generate(items: Vec<Item>) -> String {
+        TsModule::new(items, &opts()).generate_single(&opts())
+    }
 
     fn opts() -> CodegenOpts {
         CodegenOpts {
@@ -99,8 +93,12 @@ mod tests {
                 doc: String::new(),
                 non_blocking: false,
                 inputs,
+                output_abi: if output == Type::Void {
+                    Abi::Void
+                } else {
+                    Abi::Pointer
+                },
                 output,
-                output_abi: Abi::Pointer,
             },
         })
     }
@@ -136,19 +134,19 @@ mod tests {
                 code: "get answer(): number { return 42; }".to_string(),
             }),
         ];
-        let module = TsModule::new(items, &opts());
+        insta::assert_snapshot!(generate(items));
+    }
 
-        let ffi_lib = TsFormat::format(module.ffi_lib.to_token_stream().to_string());
-        assert!(ffi_lib.contains(
-            r#"__dodo_crate_CustomType_drop: { parameters: ["pointer"], result: "void" }"#
-        ));
-        assert!(ffi_lib.contains(r#"__dodo_crate_CustomType_test_fn: { parameters: ["pointer"]"#));
-
-        let class_defs = TsFormat::format(module.class_defs.print());
-        assert!(class_defs.contains("export class CustomType extends RustPrototype<CustomType> {"));
-        assert!(class_defs.contains("symbols.__dodo_crate_CustomType_test_fn(this.ptr);"));
-        assert!(class_defs.contains("symbols.__dodo_crate_CustomType_drop(this.take());"));
-        assert!(class_defs.contains("get answer(): number {\n        return 42;\n    }"));
+    fn echo(ty: Type) -> Item {
+        Item::Fn(ItemFn {
+            name: "echo".to_string(),
+            symbol: "__dodo_crate_echo".to_string(),
+            doc: String::new(),
+            non_blocking: false,
+            inputs: vec![arg(ty, Abi::Pointer)],
+            output: Type::Void,
+            output_abi: Abi::Void,
+        })
     }
 
     #[test]
@@ -156,28 +154,13 @@ mod tests {
         let items = vec![
             class("RustString", Type::String),
             method("RustString", "new", Receiver::Static, vec![], Type::String),
-            class("RustBytes", Type::Vec(Box::new(Type::Numeric(dodo_bindgen_rust_ir::TypeNumeric::U8)))),
+            class(
+                "RustBytes",
+                Type::Vec(Box::new(Type::Numeric(TypeNumeric::U8))),
+            ),
             method("RustBytes", "new", Receiver::Static, vec![], Type::Void),
-            Item::Fn(ItemFn {
-                name: "echo".to_string(),
-                symbol: "__dodo_crate_echo".to_string(),
-                doc: String::new(),
-                non_blocking: false,
-                inputs: vec![arg(Type::Box(Box::new(Type::String)), Abi::Pointer)],
-                output: Type::Void,
-                output_abi: Abi::Void,
-            }),
+            echo(Type::Box(Box::new(Type::String))),
         ];
-        let module = TsModule::new(items, &opts());
-        let class_defs = TsFormat::format(module.class_defs.print());
-        assert!(class_defs.contains("export class RustString extends RustPrototype<RustString> {"));
-        assert!(class_defs.contains("static new(): RustString {"));
-        assert!(!class_defs.contains("RustBytes"));
-
-        let ffi_lib = module.ffi_lib.to_token_stream().to_string();
-        assert!(!ffi_lib.contains("RustBytes"));
-
-        let functions = TsFormat::format(module.functions.to_token_stream().to_string());
-        assert!(functions.contains("arg_0: RustBox<RustString>"));
+        insta::assert_snapshot!(generate(items));
     }
 }

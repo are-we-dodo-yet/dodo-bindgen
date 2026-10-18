@@ -1,0 +1,11 @@
+---
+source: packages/codegen/src/fn_.rs
+expression: "print(func(vec![arg(custom(\"string\", \"`${{}}`.codePointAt(0)!\", \"''\"),\nAbi::U32,)],\ncustom(\"Float64Array<ArrayBuffer>\", \"\",\n\"__dodo_decode_vec({}, Float64Array)\",), Abi::Pointer,))"
+---
+const { symbols } = Deno.dlopen("", {
+    __dodo_crate_test_fn: { parameters: ["u32"], result: "pointer" },
+});
+export function test_fn(arg_0: string): Float64Array<ArrayBuffer> {
+    const out = symbols.__dodo_crate_test_fn(`${arg_0}`.codePointAt(0)!);
+    return __dodo_decode_vec(out, Float64Array);
+}

@@ -1,53 +1,17 @@
 // deno-lint-ignore-file
 
+/**
+ * Collection of types for representing Rust primitives and base classes/types
+ * for extending these types
+ */
+
 class ValueMovedError extends Error {
     constructor() {
         super("attempted to access a pointer value after it was moved. https://doc.rust-lang.org/error_codes/E0382.html");
     }
 }
 
-
-type RustU8 = number;
-type RustU16 = number;
-type RustU32 = number;
-type RustI8 = number;
-type RustI16 = number;
-type RustI32 = number;
-type RustF32 = number;
-type RustF64 = number;
-type RustU64 = bigint;
-type RustUsize = bigint;
-type RustI64 = bigint;
-type RustIsize = bigint;
-
-class RustChar {
-    protected char: number | null = null;
-
-    constructor(char: number) {
-        this.char = char;
-    }
-
-    get() {
-        return this.char!;
-    }
-
-    /**
-     * Create a RustChar instance from the first character of a JavaScript
-     * string. Discards any succeeding character.
-     */
-    static from(char: string) {
-        return new RustChar(char.charCodeAt(0));
-    }
-
-    /**
-     * Get the string representation of this Rust char
-     */
-    into() {
-        return String.fromCharCode(this.char!);
-    }
-}
-
-type RustPrimitive = number | bigint | boolean | void | RustChar;
+type RustPrimitive = number | bigint | boolean | void;
 
 /**
  * A base class for representing complex types such as String, str, Vec,and
@@ -97,22 +61,10 @@ type RustType =
     | RustReferenceType // reference types
     | RustUnsupportedType; // fallback unknown type
 
-
 class RustBox<T extends RustType> extends RustPrototype<RustBox<T>> {}
 class RustStr extends RustPrototype<RustStr> {}
 class RustSlice<T extends RustType> extends RustPrototype<RustSlice<T>> {}
 class RustVec<T extends RustType> extends RustPrototype<RustVec<T>> {}
 class RustTuple<T extends RustType[]> extends RustPrototype<RustTuple<T>> {}
-
-export type {
-    RustF64,
-    RustFnPtr,
-    RustPtr,
-    RustPtrMut,
-    RustRef,
-    RustRefMut,
-    RustU8,
-    RustUnsupportedType,
-    RustUsize,
-};
-export { RustBox, RustChar, RustPrototype, RustSlice, RustStr };
+export type { RustFnPtr, RustPtr, RustPtrMut, RustRef, RustRefMut, RustUnsupportedType };
+export { RustBox, RustPrototype, RustSlice, RustStr };

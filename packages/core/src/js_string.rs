@@ -1,10 +1,23 @@
 use std::fmt;
-use std::mem::ManuallyDrop;
 use std::ops::Deref;
 
-use dodo_bindgen_rust_ir::{MetaBuf, tag};
+use dodo_bindgen_rust_ir::MetaBuf;
 
-use crate::{AbiType, Describe, Lift, Lower};
+use crate::js_buffer::{__dodo_js_free, JsBuffer, RawJsVec};
+use crate::{Describe, Lift, Lower, custom, typescript};
+
+typescript! {
+    id = js_string,
+    code = include_str!("js_string.ts"),
+    fn __dodo_js_free(raw: *mut RawJsVec),
+}
+
+const JS_STRING: MetaBuf = custom(
+    "string",
+    "__dodo_encode_str({})",
+    "__dodo_decode_str({})",
+    "js_string",
+);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct JsStr<'a>(pub &'a str);
@@ -62,26 +75,12 @@ impl From<JsString> for String {
     }
 }
 
-#[repr(transparent)]
-pub struct JsBuffer(*const u8);
-
-impl AbiType for JsBuffer {
-    const ABI: u8 = tag::abi::BUFFER;
-}
-
-#[repr(C)]
-pub struct RawJsString {
-    ptr: *mut u8,
-    len: usize,
-    cap: usize,
-}
-
 impl Describe for JsStr<'_> {
-    const META: MetaBuf = MetaBuf::new().u8(tag::ty::JS_STRING);
+    const META: MetaBuf = JS_STRING;
 }
 
 impl Describe for JsString {
-    const META: MetaBuf = MetaBuf::new().u8(tag::ty::JS_STRING);
+    const META: MetaBuf = JS_STRING;
 }
 
 unsafe fn read_buffer<'a>(buffer: JsBuffer) -> &'a str {
@@ -106,28 +105,17 @@ impl Lift for JsString {
 }
 
 impl Lower for JsString {
-    type Abi = *mut RawJsString;
-    fn lower(self) -> *mut RawJsString {
-        let mut string = ManuallyDrop::new(self.0);
-        Box::into_raw(Box::new(RawJsString {
-            ptr: string.as_mut_ptr(),
-            len: string.len(),
-            cap: string.capacity(),
-        }))
+    type Abi = *mut RawJsVec;
+    fn lower(self) -> *mut RawJsVec {
+        RawJsVec::new(self.0.into_bytes())
     }
 }
 
 impl Lower for JsStr<'_> {
-    type Abi = *mut RawJsString;
-    fn lower(self) -> *mut RawJsString {
+    type Abi = *mut RawJsVec;
+    fn lower(self) -> *mut RawJsVec {
         JsString::from(self).lower()
     }
-}
-
-#[unsafe(no_mangle)]
-extern "C" fn __dodo_js_string_free(raw: *mut RawJsString) {
-    let raw = unsafe { Box::from_raw(raw) };
-    drop(unsafe { String::from_raw_parts(raw.ptr, raw.len, raw.cap) });
 }
 
 #[cfg(test)]
@@ -147,13 +135,5 @@ mod tests {
         assert_eq!(&*value, "hello, \u{1f980}");
         let owned: JsString = unsafe { Lift::lift(JsBuffer(buffer.as_ptr())) };
         assert_eq!(&*owned, "hello, \u{1f980}");
-    }
-
-    #[test]
-    fn lowers_and_frees() {
-        let raw = Lower::lower(JsString::from("returned"));
-        let (ptr, len) = unsafe { ((*raw).ptr, (*raw).len) };
-        assert_eq!(unsafe { std::slice::from_raw_parts(ptr, len) }, b"returned");
-        __dodo_js_string_free(raw);
     }
 }

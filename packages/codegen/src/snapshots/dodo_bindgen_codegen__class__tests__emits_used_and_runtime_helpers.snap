@@ -1,0 +1,20 @@
+---
+source: packages/codegen/src/class.rs
+expression: generate(items)
+---
+// deno-lint-ignore-file
+
+const { symbols } = Deno.dlopen("lib.so", {
+    __dodo_crate_echo: { parameters: ["pointer"], result: "void" },
+    __dodo_free: { parameters: ["pointer"], result: "void" },
+});
+
+abstract class RustPrototype<T> {}
+
+function encode(value: string) {
+    return value;
+}
+
+export function echo(arg_0: string) {
+    symbols.__dodo_crate_echo(encode(arg_0));
+}

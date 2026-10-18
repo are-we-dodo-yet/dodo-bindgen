@@ -1,0 +1,22 @@
+---
+source: packages/codegen/src/class.rs
+expression: generate(items)
+---
+// deno-lint-ignore-file
+
+const { symbols } = Deno.dlopen("lib.so", {
+    __dodo_crate_CustomType_drop: { parameters: ["pointer"], result: "void" },
+    __dodo_crate_CustomType_test_fn: { parameters: ["pointer"], result: "void" },
+});
+
+export class CustomType extends RustPrototype<CustomType> {
+    [Symbol.dispose]() {
+        if (this.ptr) symbols.__dodo_crate_CustomType_drop(this.take());
+    }
+    test_fn() {
+        symbols.__dodo_crate_CustomType_test_fn(this.ptr);
+    }
+    get answer(): number {
+        return 42;
+    }
+}

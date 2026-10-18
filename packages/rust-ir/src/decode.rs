@@ -4,7 +4,10 @@ use alloc::vec::Vec;
 use core::fmt;
 
 use crate::tag;
-use crate::{Abi, Arg, Item, ItemClass, ItemFn, ItemMethod, ItemTs, Receiver, Type, TypeNumeric};
+use crate::{
+    Abi, Arg, HelperSymbol, Item, ItemClass, ItemFn, ItemHelper, ItemMethod, ItemTs, Receiver,
+    Type, TypeNumeric,
+};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum DecodeError {
@@ -69,24 +72,32 @@ impl<'a> Reader<'a> {
             .map_err(|_| DecodeError::InvalidUtf8)
     }
 
+    fn numeric(tag: u8) -> Option<TypeNumeric> {
+        Some(match tag {
+            tag::ty::U8 => TypeNumeric::U8,
+            tag::ty::U16 => TypeNumeric::U16,
+            tag::ty::U32 => TypeNumeric::U32,
+            tag::ty::U64 => TypeNumeric::U64,
+            tag::ty::USIZE => TypeNumeric::Usize,
+            tag::ty::I8 => TypeNumeric::I8,
+            tag::ty::I16 => TypeNumeric::I16,
+            tag::ty::I32 => TypeNumeric::I32,
+            tag::ty::I64 => TypeNumeric::I64,
+            tag::ty::ISIZE => TypeNumeric::Isize,
+            tag::ty::F32 => TypeNumeric::F32,
+            tag::ty::F64 => TypeNumeric::F64,
+            _ => return None,
+        })
+    }
+
     fn ty(&mut self) -> Result<Type, DecodeError> {
         let tag = self.u8()?;
+        if let Some(numeric) = Self::numeric(tag) {
+            return Ok(Type::Numeric(numeric));
+        }
         Ok(match tag {
             tag::ty::VOID => Type::Void,
-            tag::ty::U8 => Type::Numeric(TypeNumeric::U8),
-            tag::ty::U16 => Type::Numeric(TypeNumeric::U16),
-            tag::ty::U32 => Type::Numeric(TypeNumeric::U32),
-            tag::ty::U64 => Type::Numeric(TypeNumeric::U64),
-            tag::ty::USIZE => Type::Numeric(TypeNumeric::Usize),
-            tag::ty::I8 => Type::Numeric(TypeNumeric::I8),
-            tag::ty::I16 => Type::Numeric(TypeNumeric::I16),
-            tag::ty::I32 => Type::Numeric(TypeNumeric::I32),
-            tag::ty::I64 => Type::Numeric(TypeNumeric::I64),
-            tag::ty::ISIZE => Type::Numeric(TypeNumeric::Isize),
-            tag::ty::F32 => Type::Numeric(TypeNumeric::F32),
-            tag::ty::F64 => Type::Numeric(TypeNumeric::F64),
             tag::ty::BOOL => Type::Bool,
-            tag::ty::CHAR => Type::Char,
             tag::ty::STR => Type::Str,
             tag::ty::STRING => Type::String,
             tag::ty::VEC => Type::Vec(Box::new(self.ty()?)),
@@ -113,7 +124,12 @@ impl<'a> Reader<'a> {
                 Type::Object { module_path, name }
             },
             tag::ty::OPAQUE => Type::Opaque,
-            tag::ty::JS_STRING => Type::JsString,
+            tag::ty::CUSTOM => Type::Custom {
+                ts_type: self.str()?,
+                to_rust: self.str()?,
+                from_rust: self.str()?,
+                helper: self.str()?,
+            },
             tag => return Err(DecodeError::UnknownTag { what: "type", tag }),
         })
     }
@@ -220,6 +236,31 @@ impl<'a> Reader<'a> {
                 class: self.str()?,
                 code: self.str()?,
             }),
+            tag::kind::HELPER => {
+                let id = self.str()?;
+                let runtime = self.u8()? & tag::flag::RUNTIME != 0;
+                let code = self.str()?;
+                let count = self.u8()?;
+                let symbols = (0..count)
+                    .map(|_| {
+                        let name = self.str()?;
+                        let argc = self.u8()?;
+                        let inputs = (0..argc).map(|_| self.abi()).collect::<Result<_, _>>()?;
+                        let output = self.abi()?;
+                        Ok(HelperSymbol {
+                            name,
+                            inputs,
+                            output,
+                        })
+                    })
+                    .collect::<Result<_, _>>()?;
+                Item::Helper(ItemHelper {
+                    id,
+                    runtime,
+                    code,
+                    symbols,
+                })
+            },
             tag => {
                 return Err(DecodeError::UnknownTag {
                     what: "item kind",
