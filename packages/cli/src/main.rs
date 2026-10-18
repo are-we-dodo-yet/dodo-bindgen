@@ -1,10 +1,10 @@
 use std::io::Write;
 
 use dodo_bindgen_codegen::TsModule;
-use dodo_bindgen_rust_ir::File;
 
 mod cargo;
 mod interface;
+mod meta_reader;
 
 use cargo::Cargo;
 
@@ -57,15 +57,8 @@ fn main() -> Result<()> {
     Cargo::precheck();
     let metadata = Cargo::get_metadata();
 
-    let file = Cargo::expand(metadata.pkg_name.as_str());
-    let file = File::parse_str(file.as_str());
-
-    let mut cfgs = Vec::new();
-    if args.extended {
-        cfgs.push("deno_bindgen_rust_string");
-    }
-
-    let dylib_path = Cargo::build(&metadata.pkg_name, args.release, cfgs);
+    let dylib_path = Cargo::build(&metadata.pkg_name, args.release);
+    let items = meta_reader::read(&dylib_path);
 
     let file_name;
     let out_path;
@@ -90,7 +83,7 @@ fn main() -> Result<()> {
         file_name.to_string(),
         metadata.strip_workspace_path(&dylib_path),
     );
-    let module = TsModule::new(file, &opts);
+    let module = TsModule::new(items, &opts);
 
     if args.inline {
         let module = module.generate_single(&opts);
@@ -118,20 +111,4 @@ fn main() -> Result<()> {
     println!("{} ready", metadata.pkg_name);
 
     Ok(())
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    // #[test]
-    fn test_parse() {
-        let metadata = Cargo::get_metadata();
-        let content = Cargo::expand(metadata.pkg_name.as_str());
-
-        print!("{content}");
-
-        let content = File::parse_str(content.as_str());
-        dbg!(&content);
-    }
 }

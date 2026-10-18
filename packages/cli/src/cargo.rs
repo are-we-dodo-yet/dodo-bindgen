@@ -107,32 +107,7 @@ impl Cargo {
         }
     }
 
-    // run unprety=expanded on the source file
-    pub fn expand(pkg_name: &str) -> String {
-        let mut cmd = Command::new("cargo");
-        cmd.arg("rustc")
-            .arg("--package")
-            .arg(pkg_name)
-            .arg("--lib")
-            .arg("--")
-            .env("RUSTC_BOOTSTRAP", "1")
-            .stderr(Stdio::inherit());
-
-        const UNSTABLE_FLAGS: &[&str] = &["unstable-options", "unpretty=expanded", "no-codegen"];
-        for unstable_flag in UNSTABLE_FLAGS {
-            cmd.arg(format!("-Z{}", unstable_flag));
-        }
-
-        let output = cmd.output().expect("failed to start `cargo rustc` process");
-
-        // [!TODO] panic if an error was emitted
-
-        let content =
-            String::from_utf8(output.stdout).expect("failed to parse `rustc` expansion output");
-        content
-    }
-
-    pub fn build(pkg_name: &str, release: bool, mut cfgs: Vec<&str>) -> PathBuf {
+    pub fn build(pkg_name: &str, release: bool) -> PathBuf {
         let mut cmd = Command::new("cargo");
         cmd
             //.arg("+nightly")
@@ -143,14 +118,6 @@ impl Cargo {
             .arg("--message-format=json")
             .stderr(Stdio::inherit())
             .stdout(Stdio::piped());
-
-        cfgs.push("deno_bindgen");
-        let cfgs = cfgs
-            .iter()
-            .map(|cfg| format!("--cfg {} ", cfg))
-            .collect::<String>();
-
-        cmd.env("RUSTFLAGS", cfgs);
 
         if release {
             cmd.arg("--release");
@@ -217,18 +184,11 @@ mod tests {
     }
 
     // #[test]
-    fn test_expand() {
-        let metadata = Cargo::get_metadata();
-        let content = Cargo::expand(metadata.pkg_name.as_str());
-        println!("{content}");
-    }
-
-    // #[test]
     fn test_build() {
         let metadata = Cargo::get_metadata();
         // let dylib_path = Cargo::build(pkg_name, pkg_rel_path, release)
 
-        let dylib_path = Cargo::build(&metadata.pkg_name, false, vec![]);
+        let dylib_path = Cargo::build(&metadata.pkg_name, false);
         dbg!(&dylib_path);
         /*
                 successes:

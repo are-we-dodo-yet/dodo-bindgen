@@ -2,7 +2,7 @@
 name = "dodo-bindgen-cli"
 version.workspace = true
 edition.workspace = true
-description = "A CLI tool for parsing rust source code and generating a close TypeScript equivalent. works with the `dodo_bindgen` crate"
+description = "A CLI tool for generating TypeScript bindings for libraries built with the `dodo_bindgen` crate"
 readme.workspace = true
 repository.workspace = true
 license.workspace = true
@@ -18,7 +18,4 @@ dodo-bindgen-codegen.workspace = true
 clap.workspace = true
 inquire.workspace = true
 cargo_metadata.workspace = true
-syn.workspace = true
-quote.workspace = true
-proc-macro2.workspace = true
-prettyplease.workspace = true
+object.workspace = true

@@ -1,10 +1,11 @@
 use std::path::PathBuf;
 
 use crate::util::*;
-use crate::{ClassDefs, FfiLib, FunctionDefs, RustTypeDefs, TsFormat, UserDefinedDefs};
-use dodo_bindgen_rust_ir::{File, Item, ItemMod};
+use crate::{
+    ClassDefs, FfiFunction, FfiLib, FfiType, FunctionDefs, RustTypeDefs, TsFormat, UserDefinedDefs,
+};
+use dodo_bindgen_rust_ir::{Item, ItemClass, ItemMethod};
 
-use super::class::ItemImplExt as _;
 use super::fn_::ItemFnExt as _;
 
 /* -------------------------------------------------------------------------- */
@@ -39,32 +40,51 @@ pub struct TsModule {
 // TODO: use buffer where possible to handle large projects
 
 impl TsModule {
-    pub fn new(file: File, opts: &CodegenOpts) -> Self {
+    pub fn new(items: Vec<Item>, opts: &CodegenOpts) -> Self {
         let mut module = TsModule::default();
         module.ffi_lib.dylib_path = opts.dylib_path.clone();
         module.ffi_lib.lazy = opts.lazy;
 
-        module.unwrap(file.items);
+        module.unwrap(items);
         module.user_defs.dedup(&module.class_defs);
         module
     }
 
-    /// Recursively transforms parsed rust items into their typescript
-    /// representations
     fn unwrap(&mut self, items: Vec<Item>) {
         for item in items {
             match item {
                 Item::Fn(item_fn) => {
-                    let method = item_fn.unwrap(self);
+                    let method = item_fn.unwrap(self, None);
                     self.functions.push(method);
                 },
-                Item::Impl(item_impl) => {
-                    item_impl.unwrap(self);
+                Item::Method(ItemMethod {
+                    class,
+                    receiver,
+                    func,
+                }) => {
+                    let class = format_ident!("{}", class);
+                    let method = func.unwrap(self, Some((class.clone(), receiver)));
+                    self.class_defs
+                        .store
+                        .entry(class)
+                        .or_default()
+                        .methods
+                        .push(method);
                 },
-                Item::Mod(ItemMod { items, .. }) => {
-                    self.unwrap(items);
+                Item::Class(ItemClass {
+                    name, drop_symbol, ..
+                }) => {
+                    self.ffi_lib.interface.push_fn(FfiFunction {
+                        ident: format_ident!("{}", drop_symbol),
+                        inputs: vec![FfiType::Pointer],
+                        output: FfiType::Void,
+                        non_blocking: false,
+                    });
+                    self.class_defs
+                        .store
+                        .entry(format_ident!("{}", name))
+                        .or_default();
                 },
-                _ => (),
             }
         }
     }

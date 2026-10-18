@@ -1,6 +1,6 @@
 use crate::util::*;
-use crate::{FfiFunction, RustType, TsModule};
-use dodo_bindgen_rust_ir::{Association, Attribute, ItemFn};
+use crate::{FfiFunction, FfiType, RustType, TsModule};
+use dodo_bindgen_rust_ir::{ItemFn, Receiver};
 use proc_macro2::TokenStream;
 use syn::Ident;
 
@@ -13,11 +13,11 @@ pub struct FunctionDefs {
 
 #[derive(Clone, Debug)]
 pub struct TsMethod {
-    pub attr: Attribute,
+    pub non_blocking: bool,
     pub ident: Ident,
     pub inputs: Vec<RustType>,
     pub output: RustType,
-    pub assoc: Option<Association>,
+    pub assoc: Option<Receiver>,
     pub ffi_ident: Ident,
     pub self_ty: Option<Ident>,
 }
@@ -27,46 +27,37 @@ pub struct TsMethod {
 // MARK: transform
 
 pub trait ItemFnExt {
-    fn unwrap(self, module: &mut TsModule) -> TsMethod;
+    fn unwrap(self, module: &mut TsModule, class: Option<(Ident, Receiver)>) -> TsMethod;
 }
 
 impl ItemFnExt for ItemFn {
-    fn unwrap(self, module: &mut TsModule) -> TsMethod {
-        // transform types
-
+    fn unwrap(self, module: &mut TsModule, class: Option<(Ident, Receiver)>) -> TsMethod {
         let mut ffi_inputs = Vec::new();
         let mut inputs = Vec::new();
-        for input in self.inputs {
-            let (ffi_input, input) = input.unwrap(module);
-            ffi_inputs.push(ffi_input);
-            inputs.push(input);
+        for arg in self.inputs {
+            ffi_inputs.push(FfiType::from(arg.abi));
+            inputs.push(arg.ty.unwrap(module));
         }
 
-        let (ffi_output, output) = self.output.unwrap(module);
+        let output = self.output.unwrap(module);
+        let ffi_ident = format_ident!("{}", self.symbol);
 
-        let ident = self.ident;
-        let ffi_ident = if let Some(self_ty) = &self.block.self_ty {
-            format_ident!("__{}__{ident}", self_ty.to_string())
-        } else {
-            format_ident!("__{ident}")
-        };
-
-        // code generation
         module.ffi_lib.interface.push_fn(FfiFunction {
             ident: ffi_ident.clone(),
             inputs: ffi_inputs,
-            output: ffi_output,
-            non_blocking: self.attr.has_non_blocking(),
+            output: FfiType::from(self.output_abi),
+            non_blocking: self.non_blocking,
         });
 
+        let (self_ty, assoc) = class.unzip();
         TsMethod {
-            attr: self.attr,
-            ident,
+            non_blocking: self.non_blocking,
+            ident: format_ident!("{}", self.name),
             inputs,
             output,
-            assoc: self.assoc.clone(),
+            assoc,
             ffi_ident,
-            self_ty: self.block.self_ty,
+            self_ty,
         }
     }
 }
@@ -102,7 +93,7 @@ impl TsMethod {
             let inputs_slice = if let Some(assoc) = assoc {
                 if self_ty.is_some() {
                     match assoc {
-                        Association::Static => inputs.as_slice(),
+                        Receiver::Static => inputs.as_slice(),
                         _ => &inputs[1..inputs.len()],
                     }
                 } else {
@@ -145,7 +136,7 @@ impl TsMethod {
                 quote! { symbols.#ffi_ident }
             },
             rest => {
-                if self.attr.has_non_blocking() {
+                if self.non_blocking {
                     ident = quote! { async #ident };
                     fn_output = quote! { : Promise<#rest> };
                     quote! { const out = await symbols.#ffi_ident }
@@ -177,19 +168,19 @@ impl TsMethod {
 
         if let Some(assoc) = assoc {
             stmts.extend(match assoc {
-                Association::Static => {
+                Receiver::Static => {
                     ident = quote! { static #ident };
                     quote! {
                         #call_expr(#(#call_args),*);
                     }
                 },
 
-                Association::Instance => {
+                Receiver::Ref => {
                     quote! {
                         #call_expr(this.ptr, #(#call_args),*);
                     }
                 },
-                Association::InstanceMut => {
+                Receiver::RefMut => {
                     quote! {
                         const ptr = this.ptr;
                         this.ptr = null;
@@ -197,7 +188,7 @@ impl TsMethod {
                         this.ptr = ptr;
                     }
                 },
-                Association::Destructor => {
+                Receiver::Owned => {
                     quote! {
                         const ptr = this.ptr;
                         this.ptr = null;
@@ -225,7 +216,7 @@ impl TsMethod {
 impl ToTokens for FunctionDefs {
     fn to_tokens(&self, tokens: &mut TokenStream) {
         for method in &self.functions {
-            let async_ = if method.attr.has_non_blocking() {
+            let async_ = if method.non_blocking {
                 quote! { async }
             } else {
                 TokenStream::new()
@@ -248,55 +239,76 @@ impl ToTokens for FunctionDefs {
 mod print_tests {
     use super::*;
     use crate::{TsFormat, TsModule};
-    use dodo_bindgen_rust_ir::{parse_quote, prettify};
+    use dodo_bindgen_rust_ir::{Abi, Arg, Type, TypeNumeric};
 
-    macro_rules! test_transform {
-        ($($tt:tt)*) => {
-            println!("[rust source]\n{}", prettify!(stringify!($($tt)*)));
+    fn arg(ty: Type, abi: Abi) -> Arg {
+        Arg {
+            name: "arg".to_string(),
+            ty,
+            abi,
+        }
+    }
 
-            let source = parse_quote!(ItemFn, $($tt)*);
+    fn func(inputs: Vec<Arg>, output: Type, output_abi: Abi) -> ItemFn {
+        ItemFn {
+            name: "test_fn".to_string(),
+            symbol: "__dodo_crate_test_fn".to_string(),
+            doc: String::new(),
+            non_blocking: false,
+            inputs,
+            output,
+            output_abi,
+        }
+    }
 
-            let mut export = source.clone();
-            export.transform();
-            println!("[rust wrapper]\n{}", prettify!(export.to_token_stream().to_string().as_str()));
-
-            let mut module = TsModule::default();
-            let method = source.unwrap(&mut module);
-            module.functions.push(method);
-
-            let ffi_lib = TsFormat::format(module.ffi_lib.to_token_stream().to_string());
-            println!("[ts ffi]\n{}", ffi_lib);
-
-            let functions = TsFormat::format(module.functions.to_token_stream().to_string());
-            println!("[ts mod]\n{}", functions);
-        };
+    fn print(item: ItemFn) -> (String, String) {
+        let mut module = TsModule::default();
+        let method = item.unwrap(&mut module, None);
+        module.functions.push(method);
+        (
+            TsFormat::format(module.ffi_lib.to_token_stream().to_string()),
+            TsFormat::format(module.functions.to_token_stream().to_string()),
+        )
     }
 
     #[test]
     fn test_empty() {
-        test_transform!(
-            fn test_fn() {}
-        );
-    }
-
-    #[test]
-    fn test_u8() {
-        test_transform!(
-            fn test_fn(arg0: u8) {}
-        );
+        let (ffi, functions) = print(func(vec![], Type::Void, Abi::Void));
+        assert!(ffi.contains(r#"__dodo_crate_test_fn: { parameters: [], result: "void" }"#));
+        assert!(functions.contains("export function test_fn() {"));
     }
 
     #[test]
     fn test_return() {
-        test_transform!(
-            fn test_fn(arg0: u8) -> u8 {}
-        );
+        let u8_ty = Type::Numeric(TypeNumeric::U8);
+        let (ffi, functions) = print(func(vec![arg(u8_ty.clone(), Abi::U8)], u8_ty, Abi::U8));
+        assert!(ffi.contains(r#"parameters: ["u8"], result: "u8""#));
+        assert!(functions.contains("export function test_fn(arg_0: RustU8): RustU8 {"));
     }
 
     #[test]
     fn test_many_args() {
-        test_transform!(
-            fn test_fn(arg0: &mut [u8], arg1: &str, arg2: Box<CustomType>, arg3: Vec<String>) {}
-        );
+        let custom = Type::Object {
+            module_path: "crate".to_string(),
+            name: "CustomType".to_string(),
+        };
+        let (ffi, functions) = print(func(
+            vec![
+                arg(
+                    Type::RefMut(Box::new(Type::Slice(Box::new(Type::Numeric(
+                        TypeNumeric::U8,
+                    ))))),
+                    Abi::Pointer,
+                ),
+                arg(Type::Ref(Box::new(Type::Str)), Abi::Pointer),
+                arg(Type::Box(Box::new(custom)), Abi::Pointer),
+                arg(Type::Vec(Box::new(Type::String)), Abi::Pointer),
+            ],
+            Type::Void,
+            Abi::Void,
+        ));
+        assert!(ffi.contains(r#"parameters: ["pointer", "pointer", "pointer", "pointer"]"#));
+        assert!(functions.contains("arg_2: RustBox<CustomType>"));
+        assert!(functions.contains("arg_3.take()"));
     }
 }

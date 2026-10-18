@@ -1,0 +1,20 @@
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+pub enum Abi {
+    Void,
+    U8,
+    U16,
+    U32,
+    U64,
+    Usize,
+    I8,
+    I16,
+    I32,
+    I64,
+    Isize,
+    F32,
+    F64,
+    Bool,
+    Pointer,
+    Buffer,
+    Function,
+}

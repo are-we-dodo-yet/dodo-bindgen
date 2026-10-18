@@ -53,10 +53,6 @@ pub struct Cli {
     #[arg(short = 'm', long, group = "link")]
     embedded: Option<PathBuf>,
 
-    /// Disables source code expansion and module scanning
-    #[arg(short = 'n', long)]
-    no_expand: bool,
-
     /// Set to false to disable guided mode
     #[arg(short = 'I', long)]
     interactive: bool,

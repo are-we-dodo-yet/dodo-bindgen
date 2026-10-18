@@ -1,5 +1,5 @@
-# deno-bindgen2-common
+# dodo-bindgen-rust-ir
 
-This library contains common code for parsing and transforming Rust source code. It has two primary consumers: `deno-bindgen2-macro` and `deno-bindgen2-cli`
+Intermediate representation of items exported by `dodo-bindgen`.
 
-The macro crate uses this library to parse and transform source code and generate FFI symbol wrappers. The cli crate uses this library to parse Rust source code and generate a close analogue for TypeScript.
+The `dodo-bindgen` crate encodes this representation at compile time (through `const fn` evaluation of `MetaBuf`) into `DODO_META_*` statics exported from the user's `cdylib`. The CLI reads those statics back from the built library, decodes them into `Item`s and hands them to the TypeScript code generator.

@@ -1,20 +1,14 @@
-#![allow(unused_imports)]
+mod convert;
+mod rust_string;
 
-pub use dodo_bindgen_macros::*;
-pub use dodo_bindgen_utils::*;
+pub use convert::{AbiType, Describe, Lift, Lower, Opaque};
+pub use dodo_bindgen_macros::dodo_bindgen;
 
-/// Trait to let the tool identify a user-defined type/struct.
-/// Used by the macro to auto-generate a drop implementation for a struct
-/// When overriding this trait, make sure to provide a drop implementation
-pub trait DenoBindgen {}
+#[doc(hidden)]
+pub mod __private {
+    pub use crate::convert::{lift_handle, lower_handle};
+    pub use crate::{AbiType, Describe, Lift, Lower};
+    pub use dodo_bindgen_rust_ir::{MetaBuf, tag};
 
-#[unsafe(no_mangle)]
-pub static DENO_BINDGEN_PKG_VERSION: &str = env!("CARGO_PKG_VERSION");
-
-#[unsafe(no_mangle)]
-pub static DENO_BINDGEN_PKG_NAME: &str = env!("CARGO_PKG_NAME");
-
-/// Should be called from build.rs
-pub fn build() {
-	println!("cargo::rustc-check-cfg=cfg(dodo_bindgen)")
+    pub const fn assert_describe<T: ?Sized + Describe>() {}
 }

@@ -116,4 +116,5 @@ impl CustomType {
     fn test_other_type(_arg0: SomeOtherType) {}
 }
 
+#[dodo_bindgen]
 struct SomeOtherType {}

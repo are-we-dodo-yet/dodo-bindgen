@@ -1,14 +1,11 @@
 use std::collections::BTreeMap;
 
+use crate::TsMethod;
 use crate::util::*;
-use crate::{FfiFunction, FfiType, TsMethod, TsModule};
-use dodo_bindgen_rust_ir::ItemImpl;
 use proc_macro2::TokenStream;
 use syn::Ident;
 
-use super::fn_::ItemFnExt as _;
-
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Default)]
 pub struct TsClass {
     pub methods: Vec<TsMethod>,
 }
@@ -16,35 +13,6 @@ pub struct TsClass {
 #[derive(Clone, Debug, Default)]
 pub struct ClassDefs {
     pub store: BTreeMap<Ident, TsClass>,
-}
-
-pub trait ItemImplExt {
-    fn unwrap(self, module: &mut TsModule);
-}
-
-impl ItemImplExt for ItemImpl {
-    fn unwrap(self, module: &mut TsModule) {
-        let mut methods = Vec::new();
-        for item in self.items {
-            let method = item.unwrap(module);
-            methods.push(method);
-        }
-
-        if let Some(ts_class) = module.class_defs.store.get_mut(&self.self_ty) {
-            ts_class.methods.append(&mut methods);
-        } else {
-            module.ffi_lib.interface.push_fn(FfiFunction {
-                ident: format_ident!("__{}__drop", &self.self_ty.to_string()),
-                inputs: vec![FfiType::Pointer],
-                output: FfiType::Void,
-                non_blocking: false,
-            });
-            module
-                .class_defs
-                .store
-                .insert(self.self_ty, TsClass { methods });
-        }
-    }
 }
 
 impl ToTokens for ClassDefs {
@@ -71,37 +39,60 @@ impl ToTokens for ClassDefs {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
-    use crate::{TsFormat, TsModule};
-    use dodo_bindgen_rust_ir::{parse_quote, prettify};
-
-    macro_rules! test_transform {
-        ($($tt:tt)*) => {
-            println!("[rust source]\n{}", prettify!(stringify!($($tt)*)));
-
-            let source = parse_quote!(ItemImpl, $($tt)*);
-
-            let mut export = source.clone();
-            export.transform();
-            println!("[rust wrapper]\n{}", prettify!(export.to_token_stream().to_string().as_str()));
-
-            let mut module = TsModule::default();
-            source.unwrap(&mut module);
-
-            let ffi_lib = TsFormat::format(module.ffi_lib.to_token_stream().to_string());
-            println!("[ts ffi]\n{}", ffi_lib);
-
-            let class_defs = TsFormat::format(module.class_defs.to_token_stream().to_string());
-            println!("[ts mod]\n{}", class_defs);
-        };
-    }
+    use crate::{CodegenOpts, TsFormat, TsModule};
+    use dodo_bindgen_rust_ir::{Abi, Arg, Item, ItemClass, ItemFn, ItemMethod, Receiver, Type};
+    use quote::ToTokens;
 
     #[test]
     fn test_print() {
-        test_transform!(
-            impl CustomType {
-                fn test_fn(&self) {}
-            }
-        );
+        let custom = Type::Object {
+            module_path: "crate".to_string(),
+            name: "CustomType".to_string(),
+        };
+        let items = vec![
+            Item::Class(ItemClass {
+                module_path: "crate".to_string(),
+                name: "CustomType".to_string(),
+                drop_symbol: "__dodo_crate_CustomType_drop".to_string(),
+                doc: String::new(),
+            }),
+            Item::Method(ItemMethod {
+                class: "CustomType".to_string(),
+                receiver: Receiver::Ref,
+                func: ItemFn {
+                    name: "test_fn".to_string(),
+                    symbol: "__dodo_crate_CustomType_test_fn".to_string(),
+                    doc: String::new(),
+                    non_blocking: false,
+                    inputs: vec![Arg {
+                        name: "self".to_string(),
+                        ty: Type::Ref(Box::new(custom)),
+                        abi: Abi::Pointer,
+                    }],
+                    output: Type::Void,
+                    output_abi: Abi::Void,
+                },
+            }),
+        ];
+        let opts = CodegenOpts {
+            file_name: "mod.ts".to_string(),
+            dylib_path: "lib.so".to_string(),
+            lazy: false,
+            extended: false,
+            embedded: None,
+        };
+        let module = TsModule::new(items, &opts);
+
+        let ffi_lib = TsFormat::format(module.ffi_lib.to_token_stream().to_string());
+        assert!(ffi_lib.contains(
+            r#"__dodo_crate_CustomType_drop: { parameters: ["pointer"], result: "void" }"#
+        ));
+        assert!(ffi_lib.contains(
+            r#"__dodo_crate_CustomType_test_fn: { parameters: ["pointer"], result: "void" }"#
+        ));
+
+        let class_defs = TsFormat::format(module.class_defs.to_token_stream().to_string());
+        assert!(class_defs.contains("export class CustomType extends RustPrototype<CustomType> {"));
+        assert!(class_defs.contains("symbols.__dodo_crate_CustomType_test_fn(this.ptr);"));
     }
 }

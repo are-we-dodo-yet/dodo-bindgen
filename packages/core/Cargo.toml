@@ -9,4 +9,4 @@ license.workspace = true
 
 [dependencies]
 dodo-bindgen-macros.workspace = true
-dodo-bindgen-utils.workspace = true
+dodo-bindgen-rust-ir.workspace = true
