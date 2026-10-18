@@ -2,6 +2,8 @@ import {
     Bytes,
     checksum,
     CustomType,
+    Gate,
+    gateDrops,
     greet,
     range,
     RustString,
@@ -23,19 +25,46 @@ Deno.test("test_string", () => {
     console.log(hello_string.into());
 })
 
+function expectError(name: string, use: () => unknown) {
+    try {
+        use();
+    } catch (error) {
+        if (error instanceof Error && error.constructor.name === name) return;
+        throw error;
+    }
+    throw new Error(`expected ${name}`);
+}
+
 Deno.test("moved value throws", () => {
     const custom = new CustomType();
     using moved = custom.testSelf();
     console.log(moved.describe());
     for (const use of [() => custom.testSelf(), () => custom.testRefSelf(), () => custom.testMutSelf()]) {
-        try {
-            use();
-        } catch (error) {
-            if (error instanceof Error && error.constructor.name === "ValueMovedError") continue;
-            throw error;
-        }
-        throw new Error("expected ValueMovedError");
+        expectError("ValueMovedError", use);
     }
+})
+
+Deno.test("async borrows", async () => {
+    const drops = gateDrops();
+    const gate = new Gate();
+    const waiting = gate.wait();
+    let reset = false;
+    const resetting = gate.resetAsync().then(() => reset = true);
+    expectError("BorrowError", () => gate.reset());
+    expectError("BorrowError", () => gate.take());
+
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    if (reset) throw new Error("resetAsync ran while wait was still borrowing");
+
+    gate.open();
+    gate[Symbol.dispose]();
+    if (gateDrops() !== drops) throw new Error("gate dropped while borrowed");
+    expectError("ValueMovedError", () => gate.open());
+
+    await Promise.all([waiting, resetting]);
+    if (!reset) throw new Error("queued resetAsync did not run");
+    if (gateDrops() !== drops + 1) throw new Error("deferred drop did not run");
+    expectError("ValueMovedError", () => gate.take());
 })
 
 Deno.test("js strings", async () => {

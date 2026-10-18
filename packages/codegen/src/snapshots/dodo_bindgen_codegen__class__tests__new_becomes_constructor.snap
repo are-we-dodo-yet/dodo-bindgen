@@ -20,13 +20,14 @@ const { symbols } = Deno.dlopen(__dodo_lib, {
 
 export class Counter extends RustPrototype<Counter> {
   [Symbol.dispose]() {
-    if (this.ptr) symbols.__dodo_crate_Counter_drop(this.take());
+    __dodo_dispose(this, symbols.__dodo_crate_Counter_drop);
   }
   constructor(arg_0: number) {
     super(symbols.__dodo_crate_Counter_new(arg_0));
   }
   fork(): Counter {
-    const out = symbols.__dodo_crate_Counter_fork(this.borrowPtr());
+    using borrow = __dodo_borrow(this);
+    const out = symbols.__dodo_crate_Counter_fork(borrow.ptr);
     return Reflect.construct(RustPrototype, [out!], Counter) as Counter;
   }
 }

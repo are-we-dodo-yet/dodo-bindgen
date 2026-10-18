@@ -24,9 +24,7 @@ impl ClassDefs {
             let dispose = class.drop_symbol.as_ref().map(|drop_symbol| {
                 quote! {
                     [Symbol.dispose]() {
-                        if (this.ptr) {
-                            symbols.#drop_symbol(this.take());
-                        }
+                        __dodo_dispose(this, symbols.#drop_symbol);
                     }
                 }
             });
@@ -212,6 +210,43 @@ mod tests {
                 vec![this()],
                 Type::Void,
             ),
+        ];
+        insta::assert_snapshot!(generate(items));
+    }
+
+    fn non_blocking(mut item: Item) -> Item {
+        if let Item::Method(method) = &mut item {
+            method.func.non_blocking = true;
+        }
+        item
+    }
+
+    #[test]
+    fn non_blocking_receivers_borrow() {
+        let this = || arg(object("Decoder"), Abi::Pointer);
+        let items = vec![
+            class("Decoder", object("Decoder")),
+            non_blocking(method(
+                "Decoder",
+                "next",
+                Receiver::Ref,
+                vec![this()],
+                Type::Void,
+            )),
+            non_blocking(method(
+                "Decoder",
+                "seek",
+                Receiver::RefMut,
+                vec![this()],
+                Type::Void,
+            )),
+            non_blocking(method(
+                "Decoder",
+                "finish",
+                Receiver::Owned,
+                vec![this()],
+                Type::Void,
+            )),
         ];
         insta::assert_snapshot!(generate(items));
     }

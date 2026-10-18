@@ -399,7 +399,15 @@ impl RustTypeDefs {
         type_defs_name: &str,
     ) -> (String, String) {
         let mut type_imports = Vec::new();
-        let mut class_imports = vec![quote! { RustPrototype }];
+        let mut class_imports = vec![
+            quote! { RustPrototype },
+            quote! { __dodo_borrow },
+            quote! { __dodo_borrow_mut },
+            quote! { __dodo_borrow_async },
+            quote! { __dodo_borrow_mut_async },
+            quote! { __dodo_take_async },
+            quote! { __dodo_dispose },
+        ];
 
         for ty in &self.store {
             match ty {

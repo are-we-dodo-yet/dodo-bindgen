@@ -26,4 +26,7 @@ pub mod __private {
     pub use dodo_bindgen_rust_ir::{MetaBuf, tag};
 
     pub const fn assert_describe<T: ?Sized + Describe>() {}
+
+    pub const fn assert_non_blocking_ref<T: ?Sized + Sync>() {}
+    pub const fn assert_non_blocking_mut<T: ?Sized + Send>() {}
 }

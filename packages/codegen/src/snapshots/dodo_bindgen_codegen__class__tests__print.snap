@@ -19,10 +19,11 @@ const { symbols } = Deno.dlopen(__dodo_lib, {
 
 export class CustomType extends RustPrototype<CustomType> {
   [Symbol.dispose]() {
-    if (this.ptr) symbols.__dodo_crate_CustomType_drop(this.take());
+    __dodo_dispose(this, symbols.__dodo_crate_CustomType_drop);
   }
   testFn() {
-    symbols.__dodo_crate_CustomType_test_fn(this.borrowPtr());
+    using borrow = __dodo_borrow(this);
+    symbols.__dodo_crate_CustomType_test_fn(borrow.ptr);
   }
   get answer(): number {
     return 42;

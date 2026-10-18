@@ -139,20 +139,38 @@ impl TsMethod {
             Some(Receiver::Static) | None => &inputs[..],
         };
 
+        let borrow = |sync: TokenStream, async_: TokenStream| {
+            if *non_blocking {
+                quote! { using borrow = await #async_(this); }
+            } else {
+                quote! { using borrow = #sync(this); }
+            }
+        };
         let mut static_ = TokenStream::new();
         let mut pre = Vec::new();
-        let mut post = Vec::new();
         let mut call_args = Vec::new();
         match assoc {
             Some(Receiver::Static) => static_ = quote! { static },
-            Some(Receiver::Ref) => call_args.push(quote! { this.borrowPtr() }),
+            Some(Receiver::Ref) => {
+                pre.push(borrow(
+                    quote! { __dodo_borrow },
+                    quote! { __dodo_borrow_async },
+                ));
+                call_args.push(quote! { borrow.ptr });
+            },
             Some(Receiver::RefMut) => {
-                pre.push(quote! { const ptr = this.borrowPtr(); this.ptr = null; });
-                call_args.push(quote! { ptr });
-                post.push(quote! { this.ptr = ptr; });
+                pre.push(borrow(
+                    quote! { __dodo_borrow_mut },
+                    quote! { __dodo_borrow_mut_async },
+                ));
+                call_args.push(quote! { borrow.ptr });
             },
             Some(Receiver::Owned) => {
-                pre.push(quote! { const ptr = this.take(); });
+                pre.push(if *non_blocking {
+                    quote! { const ptr = await __dodo_take_async(this); }
+                } else {
+                    quote! { const ptr = this.take(); }
+                });
                 call_args.push(quote! { ptr });
             },
             None => (),
@@ -219,7 +237,6 @@ impl TsMethod {
             quote! {
                 #(#pre)*
                 #call
-                #(#post)*
                 #ret
             }
         } else {
@@ -232,7 +249,6 @@ impl TsMethod {
                     #ret
                 } finally {
                     __dodo_pinned.delete(pinned);
-                    #(#post)*
                 }
             }
         };

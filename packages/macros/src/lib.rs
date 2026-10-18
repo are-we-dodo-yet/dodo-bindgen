@@ -1,4 +1,4 @@
-use proc_macro2::TokenStream;
+use proc_macro2::{Group, Span, TokenStream, TokenTree};
 use quote::{format_ident, quote, quote_spanned};
 use syn::ext::IdentExt;
 use syn::punctuated::Punctuated;
@@ -682,6 +682,34 @@ fn exported_methods(item: &mut ItemImpl, foreign: bool) -> Result<Vec<Method>> {
     Ok(methods)
 }
 
+fn non_blocking_assert(method: &Method, self_ty: &Type) -> Option<TokenStream> {
+    if !method.opts.non_blocking {
+        return None;
+    }
+    let p = private();
+    let assert = match method.sig.receiver.as_ref()?.0 {
+        ReceiverTy::Ref => quote!(assert_non_blocking_ref),
+        ReceiverTy::RefMut | ReceiverTy::Owned => quote!(assert_non_blocking_mut),
+    };
+    let span = method.ident.span();
+    let self_ty = respan(quote!(#self_ty), span);
+    Some(quote_spanned!(span=> #p::#assert::<#self_ty>();))
+}
+
+fn respan(tokens: TokenStream, span: Span) -> TokenStream {
+    tokens
+        .into_iter()
+        .map(|mut tree| {
+            if let TokenTree::Group(group) = &tree {
+                tree =
+                    TokenTree::Group(Group::new(group.delimiter(), respan(group.stream(), span)));
+            }
+            tree.set_span(span);
+            tree
+        })
+        .collect()
+}
+
 fn method_meta(class: &str, method: &Method, symbol: &Ident) -> TokenStream {
     let header = header(quote!(METHOD));
     let receiver = method.sig.receiver_tag();
@@ -739,8 +767,10 @@ fn expand_impl(opts: &Options, mut item: ItemImpl) -> Result<TokenStream> {
     let mut shims = Vec::new();
     let mut consts = Vec::new();
     let mut exports = Vec::new();
+    let mut asserts = Vec::new();
 
     for method in exported_methods(&mut item, false)? {
+        asserts.extend(non_blocking_assert(&method, &self_ty));
         let ident = &method.ident;
         let symbol = format_ident!("__dodo_{}_{}_{}", crate_name, class, method.name);
         let meta_const = format_ident!("__dodo_meta_{}", method.name);
@@ -771,6 +801,7 @@ fn expand_impl(opts: &Options, mut item: ItemImpl) -> Result<TokenStream> {
         }
         const _: () = {
             #p::assert_describe::<#self_ty>();
+            #(#asserts)*
             #(#exports)*
         };
         #ts
@@ -809,7 +840,9 @@ fn expand_foreign_impl(opts: &Options, mut item: ItemImpl) -> Result<TokenStream
 
     let mut shims = Vec::new();
     let mut exports = Vec::new();
+    let mut asserts = Vec::new();
     for mut method in methods {
+        asserts.extend(non_blocking_assert(&method, &self_ty));
         method.sig.replace_self(&self_ty);
         let ident = &method.ident;
         let symbol = format_ident!("__dodo_{}_{}_{}", crate_name, class, method.name);
@@ -859,6 +892,7 @@ fn expand_foreign_impl(opts: &Options, mut item: ItemImpl) -> Result<TokenStream
                 ::core::mem::drop(unsafe { <#self_ty as #p::Lift>::lift(this) });
             }
 
+            #(#asserts)*
             #(#exports)*
             #class_export
             #ts

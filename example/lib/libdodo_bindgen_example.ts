@@ -6,7 +6,18 @@ import type {
   RustRefMut,
   RustUnsupportedType,
 } from "./rust_type.ts";
-import { RustBox, RustPrototype, RustSlice, RustStr } from "./rust_type.ts";
+import {
+  __dodo_borrow,
+  __dodo_borrow_async,
+  __dodo_borrow_mut,
+  __dodo_borrow_mut_async,
+  __dodo_dispose,
+  __dodo_take_async,
+  RustBox,
+  RustPrototype,
+  RustSlice,
+  RustStr,
+} from "./rust_type.ts";
 const __dodo_lib = new URL(
   `./dodo_bindgen_example.${Deno.build.target}.${
     ({ windows: "dll", darwin: "dylib" } as Record<string, string>)[
@@ -28,6 +39,10 @@ export const { symbols } = Deno.dlopen(__dodo_lib, {
     parameters: ["pointer"],
     result: "void",
   },
+  __dodo_dodo_bindgen_example_Gate_drop: {
+    parameters: ["pointer"],
+    result: "void",
+  },
   __dodo_dodo_bindgen_example_SomeOtherType_drop: {
     parameters: ["pointer"],
     result: "void",
@@ -37,6 +52,7 @@ export const { symbols } = Deno.dlopen(__dodo_lib, {
     result: "u64",
     nonblocking: true,
   },
+  __dodo_dodo_bindgen_example_gate_drops: { parameters: [], result: "u32" },
   __dodo_dodo_bindgen_example_greet: {
     parameters: ["buffer"],
     result: "pointer",
@@ -170,6 +186,25 @@ export const { symbols } = Deno.dlopen(__dodo_lib, {
     parameters: ["pointer"],
     result: "pointer",
   },
+  __dodo_dodo_bindgen_example_Gate_new: { parameters: [], result: "pointer" },
+  __dodo_dodo_bindgen_example_Gate_open: {
+    parameters: ["pointer"],
+    result: "void",
+  },
+  __dodo_dodo_bindgen_example_Gate_reset: {
+    parameters: ["pointer"],
+    result: "void",
+  },
+  __dodo_dodo_bindgen_example_Gate_reset_async: {
+    parameters: ["pointer"],
+    result: "void",
+    nonblocking: true,
+  },
+  __dodo_dodo_bindgen_example_Gate_wait: {
+    parameters: ["pointer"],
+    result: "void",
+    nonblocking: true,
+  },
   __dodo_js_free: { parameters: ["pointer"], result: "void" },
 });
 
@@ -219,46 +254,42 @@ const __dodo_pinned = new Set<unknown[]>();
 
 export class Bytes extends RustPrototype<Bytes> {
   [Symbol.dispose]() {
-    if (this.ptr) symbols.__dodo_dodo_bindgen_example_Bytes_drop(this.take());
+    __dodo_dispose(this, symbols.__dodo_dodo_bindgen_example_Bytes_drop);
   }
   len(): bigint {
-    const out = symbols.__dodo_dodo_bindgen_example_Bytes_len(this.borrowPtr());
+    using borrow = __dodo_borrow(this);
+    const out = symbols.__dodo_dodo_bindgen_example_Bytes_len(borrow.ptr);
     return out! as bigint;
   }
   constructor() {
     super(symbols.__dodo_dodo_bindgen_example_Bytes_new());
   }
   push(arg_0: number) {
-    const ptr = this.borrowPtr();
-    this.ptr = null;
-    symbols.__dodo_dodo_bindgen_example_Bytes_push(ptr, arg_0);
-    this.ptr = ptr;
+    using borrow = __dodo_borrow_mut(this);
+    symbols.__dodo_dodo_bindgen_example_Bytes_push(borrow.ptr, arg_0);
   }
 }
 export class CustomType extends RustPrototype<CustomType> {
   [Symbol.dispose]() {
-    if (this.ptr) {
-      symbols.__dodo_dodo_bindgen_example_CustomType_drop(this.take());
-    }
+    __dodo_dispose(this, symbols.__dodo_dodo_bindgen_example_CustomType_drop);
   }
   constructor() {
     super(symbols.__dodo_dodo_bindgen_example_CustomType_new());
   }
   testMutSelf(): RustRefMut<CustomType> {
-    const ptr = this.borrowPtr();
-    this.ptr = null;
+    using borrow = __dodo_borrow_mut(this);
     const out = symbols.__dodo_dodo_bindgen_example_CustomType_test_mut_self(
-      ptr,
+      borrow.ptr,
     );
-    this.ptr = ptr;
     return out! as RustRefMut<CustomType>;
   }
   testOtherSelf(
     arg_0: CustomType,
     arg_1: RustRefMut<CustomType>,
   ): RustRef<CustomType> {
+    using borrow = __dodo_borrow(this);
     const out = symbols.__dodo_dodo_bindgen_example_CustomType_test_other_self(
-      this.borrowPtr(),
+      borrow.ptr,
       arg_0.take(),
       arg_1,
     );
@@ -270,8 +301,9 @@ export class CustomType extends RustPrototype<CustomType> {
     );
   }
   testRefSelf(): RustRef<CustomType> {
+    using borrow = __dodo_borrow(this);
     const out = symbols.__dodo_dodo_bindgen_example_CustomType_test_ref_self(
-      this.borrowPtr(),
+      borrow.ptr,
     );
     return out! as RustRef<CustomType>;
   }
@@ -284,9 +316,33 @@ export class CustomType extends RustPrototype<CustomType> {
     return `CustomType at 0x${Deno.UnsafePointer.value(this.ptr).toString(16)}`;
   }
 }
+export class Gate extends RustPrototype<Gate> {
+  [Symbol.dispose]() {
+    __dodo_dispose(this, symbols.__dodo_dodo_bindgen_example_Gate_drop);
+  }
+  constructor() {
+    super(symbols.__dodo_dodo_bindgen_example_Gate_new());
+  }
+  open() {
+    using borrow = __dodo_borrow(this);
+    symbols.__dodo_dodo_bindgen_example_Gate_open(borrow.ptr);
+  }
+  reset() {
+    using borrow = __dodo_borrow_mut(this);
+    symbols.__dodo_dodo_bindgen_example_Gate_reset(borrow.ptr);
+  }
+  async resetAsync(): Promise<void> {
+    using borrow = await __dodo_borrow_mut_async(this);
+    await symbols.__dodo_dodo_bindgen_example_Gate_reset_async(borrow.ptr);
+  }
+  async wait(): Promise<void> {
+    using borrow = await __dodo_borrow_async(this);
+    await symbols.__dodo_dodo_bindgen_example_Gate_wait(borrow.ptr);
+  }
+}
 export class RustString extends RustPrototype<RustString> {
   [Symbol.dispose]() {
-    if (this.ptr) symbols.__dodo_dodo_bindgen_RustString_drop(this.take());
+    __dodo_dispose(this, symbols.__dodo_dodo_bindgen_RustString_drop);
   }
   static from(arg_0: string): RustString {
     const out = symbols.__dodo_dodo_bindgen_RustString_from(
@@ -295,21 +351,24 @@ export class RustString extends RustPrototype<RustString> {
     return Reflect.construct(RustPrototype, [out!], RustString) as RustString;
   }
   into(): string {
-    const out = symbols.__dodo_dodo_bindgen_RustString_into(this.borrowPtr());
+    using borrow = __dodo_borrow(this);
+    const out = symbols.__dodo_dodo_bindgen_RustString_into(borrow.ptr);
     return __dodo_decode_str(out);
   }
   len(): bigint {
-    const out = symbols.__dodo_dodo_bindgen_RustString_len(this.borrowPtr());
+    using borrow = __dodo_borrow(this);
+    const out = symbols.__dodo_dodo_bindgen_RustString_len(borrow.ptr);
     return out! as bigint;
   }
   constructor() {
     super(symbols.__dodo_dodo_bindgen_RustString_new());
   }
   push(arg_0: string) {
-    const ptr = this.borrowPtr();
-    this.ptr = null;
-    symbols.__dodo_dodo_bindgen_RustString_push(ptr, __dodo_encode_str(arg_0));
-    this.ptr = ptr;
+    using borrow = __dodo_borrow_mut(this);
+    symbols.__dodo_dodo_bindgen_RustString_push(
+      borrow.ptr,
+      __dodo_encode_str(arg_0),
+    );
   }
   override toString(): string {
     return this.into();
@@ -317,9 +376,10 @@ export class RustString extends RustPrototype<RustString> {
 }
 export class SomeOtherType extends RustPrototype<SomeOtherType> {
   [Symbol.dispose]() {
-    if (this.ptr) {
-      symbols.__dodo_dodo_bindgen_example_SomeOtherType_drop(this.take());
-    }
+    __dodo_dispose(
+      this,
+      symbols.__dodo_dodo_bindgen_example_SomeOtherType_drop,
+    );
   }
 }
 export async function checksum(
@@ -334,6 +394,10 @@ export async function checksum(
   } finally {
     __dodo_pinned.delete(pinned);
   }
+}
+export function gateDrops(): number {
+  const out = symbols.__dodo_dodo_bindgen_example_gate_drops();
+  return out! as number;
 }
 export function greet(arg_0: string): string {
   const out = symbols.__dodo_dodo_bindgen_example_greet(

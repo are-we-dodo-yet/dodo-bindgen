@@ -20,7 +20,7 @@ const { symbols } = Deno.dlopen(__dodo_lib, {
 
 export class RustString extends RustPrototype<RustString> {
   [Symbol.dispose]() {
-    if (this.ptr) symbols.__dodo_crate_RustString_drop(this.take());
+    __dodo_dispose(this, symbols.__dodo_crate_RustString_drop);
   }
   constructor() {
     super(symbols.__dodo_crate_RustString_new());

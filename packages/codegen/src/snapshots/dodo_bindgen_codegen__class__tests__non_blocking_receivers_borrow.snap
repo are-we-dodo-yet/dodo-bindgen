@@ -1,0 +1,50 @@
+---
+source: packages/codegen/src/class.rs
+expression: generate(items)
+---
+// deno-lint-ignore-file
+
+const __dodo_lib = new URL(
+  `./lib.${Deno.build.target}.${
+    ({ windows: "dll", darwin: "dylib" } as Record<string, string>)[
+      Deno.build.os
+    ] ?? "so"
+  }`,
+  import.meta.url,
+);
+const { symbols } = Deno.dlopen(__dodo_lib, {
+  __dodo_crate_Decoder_drop: { parameters: ["pointer"], result: "void" },
+  __dodo_crate_Decoder_next: {
+    parameters: ["pointer"],
+    result: "void",
+    nonblocking: true,
+  },
+  __dodo_crate_Decoder_seek: {
+    parameters: ["pointer"],
+    result: "void",
+    nonblocking: true,
+  },
+  __dodo_crate_Decoder_finish: {
+    parameters: ["pointer"],
+    result: "void",
+    nonblocking: true,
+  },
+});
+
+export class Decoder extends RustPrototype<Decoder> {
+  [Symbol.dispose]() {
+    __dodo_dispose(this, symbols.__dodo_crate_Decoder_drop);
+  }
+  async next(): Promise<void> {
+    using borrow = await __dodo_borrow_async(this);
+    await symbols.__dodo_crate_Decoder_next(borrow.ptr);
+  }
+  async seek(): Promise<void> {
+    using borrow = await __dodo_borrow_mut_async(this);
+    await symbols.__dodo_crate_Decoder_seek(borrow.ptr);
+  }
+  async finish(): Promise<void> {
+    const ptr = await __dodo_take_async(this);
+    await symbols.__dodo_crate_Decoder_finish(ptr);
+  }
+}

@@ -1,4 +1,6 @@
 pub use dodo_bindgen::*;
+use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::{Condvar, Mutex};
 
 #[dodo_bindgen]
 fn test_1() {
@@ -176,3 +178,52 @@ impl CustomType {
 
 #[dodo_bindgen]
 struct SomeOtherType {}
+
+static GATE_DROPS: AtomicU32 = AtomicU32::new(0);
+
+#[dodo_bindgen]
+struct Gate {
+    open: Mutex<bool>,
+    opened: Condvar,
+}
+
+#[dodo_bindgen]
+impl Gate {
+    fn new() -> Self {
+        Gate {
+            open: Mutex::new(false),
+            opened: Condvar::new(),
+        }
+    }
+
+    #[dodo_bindgen(non_blocking)]
+    fn wait(&self) {
+        let open = self.open.lock().unwrap();
+        drop(self.opened.wait_while(open, |open| !*open).unwrap());
+    }
+
+    fn open(&self) {
+        *self.open.lock().unwrap() = true;
+        self.opened.notify_all();
+    }
+
+    fn reset(&mut self) {
+        *self.open.get_mut().unwrap() = false;
+    }
+
+    #[dodo_bindgen(non_blocking)]
+    fn reset_async(&mut self) {
+        self.reset();
+    }
+}
+
+impl Drop for Gate {
+    fn drop(&mut self) {
+        GATE_DROPS.fetch_add(1, Ordering::SeqCst);
+    }
+}
+
+#[dodo_bindgen]
+fn gate_drops() -> u32 {
+    GATE_DROPS.load(Ordering::SeqCst)
+}
