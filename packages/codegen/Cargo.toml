@@ -1,9 +1,9 @@
 [package]
 name = "dodo-bindgen-codegen"
+description = "TypeScript codegen for dodo_bindgen"
 version.workspace = true
 edition.workspace = true
 
-readme = "README.md"
 repository.workspace = true
 license.workspace = true
 
@@ -13,7 +13,7 @@ dodo-bindgen-rust-ir.workspace = true
 proc-macro2.workspace = true
 quote.workspace = true
 syn.workspace = true
-dprint-plugin-typescript.workspace = true
+# dprint-plugin-typescript.workspace = true
 
 [dev-dependencies]
 prettyplease.workspace = true

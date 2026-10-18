@@ -12,7 +12,6 @@ proc-macro = true
 [dependencies]
 dodo-bindgen-rust-ir.workspace = true
 
-dprint-plugin-typescript.workspace = true
 proc-macro2.workspace = true
 quote.workspace = true
 syn.workspace = true

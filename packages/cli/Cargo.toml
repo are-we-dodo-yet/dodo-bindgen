@@ -20,6 +20,5 @@ inquire.workspace = true
 cargo_metadata.workspace = true
 syn.workspace = true
 quote.workspace = true
-dprint-plugin-typescript.workspace = true
 proc-macro2.workspace = true
 prettyplease.workspace = true
