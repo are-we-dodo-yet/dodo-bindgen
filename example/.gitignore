@@ -1,3 +1,3 @@
-/dist/*.so
-/dist/*.dylib
-/dist/*.dll
+/lib/*.so
+/lib/*.dylib
+/lib/*.dll

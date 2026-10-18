@@ -47,13 +47,13 @@ Then, run this command in your project's package folder (not the workspace folde
 dodo-bindgen
 ```
 
-This will automatically generate a TypeScript module in `<pkg_root>/dist/<your_module>`, along with another module `rust_type.ts` that contains TypeScript representations of Rust types.
+This will automatically generate a TypeScript module in `<pkg_root>/lib/<your_module>`, along with another module `rust_type.ts` that contains TypeScript representations of Rust types.
 
 Finally, you can write your TypeScript code and import the functions with the same name/identity from the Rust code.
 
 ```ts
 // hello_world.ts
-import { RustString, test_1, test_2 } from "./dist/libmy_mod.ts";
+import { RustString, test_1, test_2 } from "./lib/libmy_mod.ts";
 
 test_1();
 

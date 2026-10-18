@@ -1,3 +1,4 @@
+use std::fs::create_dir_all;
 use std::io::Write;
 
 use dodo_bindgen_codegen::{FfiLib, TsModule};
@@ -72,9 +73,9 @@ fn main() -> Result<()> {
         out_path = _out_path;
     } else {
         file_name = format!("lib{}.ts", metadata.lib_name);
-        out_path = metadata.pkg_path.join("dist");
-        std::fs::create_dir_all(&out_path).expect("failed to create `dist` dir");
+        out_path = metadata.pkg_path.join("lib");
     }
+    create_dir_all(&out_path).expect("failed to create output dir");
 
     let targets = if args.targets.is_empty() {
         vec![None]

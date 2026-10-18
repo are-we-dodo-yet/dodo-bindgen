@@ -11,7 +11,7 @@ import {
     test_2,
     test_bool,
     test_vec,
-} from "./dist/libdodo_bindgen_example.ts";
+} from "./lib/libdodo_bindgen_example.ts";
 
 Deno.test("test_bool", () => {
     console.log("this will be true: ", test_bool(false));

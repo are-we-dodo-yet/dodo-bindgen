@@ -20,7 +20,7 @@ use dodo_bindgen_codegen::CodegenOpts;
     long_about = None
 )]
 pub struct Cli {
-    /// Path to output file. Defaults to `<pkg_root>/dist/mod.ts` if unspecified
+    /// Path to output file. Defaults to `<pkg_root>/lib/mod.ts` if unspecified
     #[arg(short = 'o', long, value_hint = clap::ValueHint::FilePath)]
     pub output: Option<PathBuf>,
 
