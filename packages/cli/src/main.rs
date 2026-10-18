@@ -79,7 +79,10 @@ fn main() -> Result<()> {
     let targets = if args.targets.is_empty() {
         vec![None]
     } else {
-        args.targets.iter().map(|target| Some(target.as_str())).collect()
+        args.targets
+            .iter()
+            .map(|target| Some(target.as_str()))
+            .collect()
     };
 
     let mut items = None;
@@ -89,7 +92,9 @@ fn main() -> Result<()> {
             items = Some(meta_reader::read(&dylib_path));
         }
 
-        let target = target.map(str::to_string).unwrap_or_else(Cargo::host_target);
+        let target = target
+            .map(str::to_string)
+            .unwrap_or_else(Cargo::host_target);
         let extension = dylib_path
             .extension()
             .and_then(|extension| extension.to_str())

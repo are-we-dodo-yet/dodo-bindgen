@@ -288,7 +288,11 @@ mod print_tests {
     #[test]
     fn test_return() {
         let u8_ty = Type::Numeric(TypeNumeric::U8);
-        insta::assert_snapshot!(print(func(vec![arg(u8_ty.clone(), Abi::U8)], u8_ty, Abi::U8)));
+        insta::assert_snapshot!(print(func(
+            vec![arg(u8_ty.clone(), Abi::U8)],
+            u8_ty,
+            Abi::U8
+        )));
     }
 
     fn custom(ts_type: &str, to_rust: &str, from_rust: &str) -> Type {
@@ -354,6 +358,8 @@ mod print_tests {
         let method = item.unwrap(&mut module, None);
         assert!(module.uses_pin);
         module.functions.push(method);
-        insta::assert_snapshot!(TsFormat::format(module.functions.to_token_stream().to_string()));
+        insta::assert_snapshot!(TsFormat::format(
+            module.functions.to_token_stream().to_string()
+        ));
     }
 }

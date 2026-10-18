@@ -65,7 +65,10 @@ impl MetaBuf {
             len += parts[i].len();
             i += 1;
         }
-        assert!(len <= u16::MAX as usize, "dodo-bindgen metadata string too long");
+        assert!(
+            len <= u16::MAX as usize,
+            "dodo-bindgen metadata string too long"
+        );
         self = self.u16(len as u16);
         let mut i = 0;
         while i < parts.len() {

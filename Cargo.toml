@@ -1,16 +1,6 @@
 [workspace]
 resolver = "2"
-members = [
-    "packages/rust-ir",
-    "packages/codegen",
-    "packages/macros",
-    "packages/core",
-    "packages/cli",
-    "packages/bench",
-
-    "example",
-]
-exclude = ["packages/test"]
+members = ["packages/*", "example"]
 
 [workspace.package]
 edition = "2024"
@@ -46,10 +36,3 @@ object = { version = "0.39", default-features = false, features = [
     "std",
 ] }
 insta = "1"
-
-[profile.release-minimal]
-inherits = "release"
-lto = true
-opt-level = "z"
-panic = "abort"
-codegen-units = 1

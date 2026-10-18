@@ -174,10 +174,18 @@ impl TsModule {
         {
             let class = format_ident!("{}", class);
             let method = func.unwrap(self, Some((class.clone(), receiver)));
-            self.class_defs.store.entry(class).or_default().methods.push(method);
+            self.class_defs
+                .store
+                .entry(class)
+                .or_default()
+                .methods
+                .push(method);
         }
 
-        for ItemTs { class, code } in snippets.into_iter().filter(|snippet| is_kept(&snippet.class)) {
+        for ItemTs { class, code } in snippets
+            .into_iter()
+            .filter(|snippet| is_kept(&snippet.class))
+        {
             self.class_defs
                 .store
                 .entry(format_ident!("{}", class))
@@ -217,7 +225,11 @@ impl TsModule {
                     });
                 }
             }
-            let target = if runtime { &mut self.runtime } else { &mut self.helpers };
+            let target = if runtime {
+                &mut self.runtime
+            } else {
+                &mut self.helpers
+            };
             target.push('\n');
             target.push_str(&code);
         }

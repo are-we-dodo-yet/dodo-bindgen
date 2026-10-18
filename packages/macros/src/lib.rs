@@ -155,11 +155,23 @@ fn expand(attr: TokenStream, input: TokenStream) -> Result<TokenStream> {
         },
         Item::Struct(item) => {
             opts.allow(&["ts"])?;
-            expand_object(&opts, &item.attrs, &item.ident, &item.generics, quote!(#item))
+            expand_object(
+                &opts,
+                &item.attrs,
+                &item.ident,
+                &item.generics,
+                quote!(#item),
+            )
         },
         Item::Enum(item) => {
             opts.allow(&["ts"])?;
-            expand_object(&opts, &item.attrs, &item.ident, &item.generics, quote!(#item))
+            expand_object(
+                &opts,
+                &item.attrs,
+                &item.ident,
+                &item.generics,
+                quote!(#item),
+            )
         },
         item => Err(Error::new(
             item.span(),
@@ -183,7 +195,11 @@ impl Options {
         let mut opts = Options::default();
         let parser = Punctuated::<Meta, Token![,]>::parse_terminated;
         for meta in syn::parse::Parser::parse2(parser, attr)? {
-            let key = meta.path().get_ident().map(Ident::to_string).unwrap_or_default();
+            let key = meta
+                .path()
+                .get_ident()
+                .map(Ident::to_string)
+                .unwrap_or_default();
             let key: &'static str = match (key.as_str(), &meta) {
                 ("non_blocking", Meta::Path(_)) => {
                     opts.non_blocking = true;
@@ -219,10 +235,7 @@ impl Options {
 
     fn allow(&self, allowed: &[&str]) -> Result<()> {
         match self.spans.iter().find(|(key, _)| !allowed.contains(key)) {
-            Some((key, span)) => Err(Error::new(
-                *span,
-                format!("`{key}` is not supported here"),
-            )),
+            Some((key, span)) => Err(Error::new(*span, format!("`{key}` is not supported here"))),
             None => Ok(()),
         }
     }
@@ -261,11 +274,9 @@ fn doc_string(attrs: &[Attribute]) -> String {
 }
 
 fn short_hash(value: &str) -> String {
-    let hash = value
-        .bytes()
-        .fold(0xcbf29ce484222325u64, |hash, byte| {
-            (hash ^ byte as u64).wrapping_mul(0x100000001b3)
-        });
+    let hash = value.bytes().fold(0xcbf29ce484222325u64, |hash, byte| {
+        (hash ^ byte as u64).wrapping_mul(0x100000001b3)
+    });
     format!("{hash:016x}")
 }
 
@@ -733,12 +744,8 @@ fn expand_impl(opts: &Options, mut item: ItemImpl) -> Result<TokenStream> {
         let ident = &method.ident;
         let symbol = format_ident!("__dodo_{}_{}_{}", crate_name, class, method.name);
         let meta_const = format_ident!("__dodo_meta_{}", method.name);
-        let meta_symbol = format_ident!(
-            "DODO_META_{}_METHOD_{}_{}",
-            crate_name,
-            class,
-            method.name
-        );
+        let meta_symbol =
+            format_ident!("DODO_META_{}_METHOD_{}_{}", crate_name, class, method.name);
 
         shims.push(method.sig.shim(&symbol, quote!(Self::#ident)));
         let meta = method_meta(&class, &method, &symbol);
@@ -806,12 +813,8 @@ fn expand_foreign_impl(opts: &Options, mut item: ItemImpl) -> Result<TokenStream
         method.sig.replace_self(&self_ty);
         let ident = &method.ident;
         let symbol = format_ident!("__dodo_{}_{}_{}", crate_name, class, method.name);
-        let meta_symbol = format_ident!(
-            "DODO_META_{}_METHOD_{}_{}",
-            crate_name,
-            class,
-            method.name
-        );
+        let meta_symbol =
+            format_ident!("DODO_META_{}_METHOD_{}_{}", crate_name, class, method.name);
         shims.push(
             method
                 .sig
