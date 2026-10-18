@@ -62,7 +62,7 @@ mod tests {
     };
 
     fn generate(items: Vec<Item>) -> String {
-        TsModule::new(items, &opts()).generate_single(&opts())
+        crate::util::deno_fmt(TsModule::new(items, &opts()).generate_single(&opts()))
     }
 
     fn opts() -> CodegenOpts {

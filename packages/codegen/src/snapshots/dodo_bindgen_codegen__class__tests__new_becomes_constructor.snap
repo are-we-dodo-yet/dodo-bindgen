@@ -5,26 +5,28 @@ expression: generate(items)
 // deno-lint-ignore-file
 
 const __dodo_lib = new URL(
-    `./lib.${Deno.build.target}.${
-        ({ windows: "dll", darwin: "dylib" } as Record<string, string>)[Deno.build.os] ?? "so"
-    }`,
-    import.meta.url,
+  `./lib.${Deno.build.target}.${
+    ({ windows: "dll", darwin: "dylib" } as Record<string, string>)[
+      Deno.build.os
+    ] ?? "so"
+  }`,
+  import.meta.url,
 );
 const { symbols } = Deno.dlopen(__dodo_lib, {
-    __dodo_crate_Counter_drop: { parameters: ["pointer"], result: "void" },
-    __dodo_crate_Counter_new: { parameters: ["u32"], result: "pointer" },
-    __dodo_crate_Counter_fork: { parameters: ["pointer"], result: "pointer" },
+  __dodo_crate_Counter_drop: { parameters: ["pointer"], result: "void" },
+  __dodo_crate_Counter_new: { parameters: ["u32"], result: "pointer" },
+  __dodo_crate_Counter_fork: { parameters: ["pointer"], result: "pointer" },
 });
 
 export class Counter extends RustPrototype<Counter> {
-    [Symbol.dispose]() {
-        if (this.ptr) symbols.__dodo_crate_Counter_drop(this.take());
-    }
-    constructor(arg_0: number) {
-        super(symbols.__dodo_crate_Counter_new(arg_0));
-    }
-    fork(): Counter {
-        const out = symbols.__dodo_crate_Counter_fork(this.borrowPtr());
-        return Reflect.construct(RustPrototype, [out!], Counter) as Counter;
-    }
+  [Symbol.dispose]() {
+    if (this.ptr) symbols.__dodo_crate_Counter_drop(this.take());
+  }
+  constructor(arg_0: number) {
+    super(symbols.__dodo_crate_Counter_new(arg_0));
+  }
+  fork(): Counter {
+    const out = symbols.__dodo_crate_Counter_fork(this.borrowPtr());
+    return Reflect.construct(RustPrototype, [out!], Counter) as Counter;
+  }
 }

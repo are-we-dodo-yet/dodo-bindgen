@@ -1,7 +1,7 @@
 use std::collections::BTreeSet;
 
 use crate::util::*;
-use crate::{ClassDefs, FfiType, TsFormat, TsModule};
+use crate::{ClassDefs, FfiType, TsModule};
 use dodo_bindgen_rust_ir::{Abi, Type, TypeNumeric};
 use proc_macro2::TokenStream;
 use syn::Ident;
@@ -412,17 +412,13 @@ impl RustTypeDefs {
             };
         }
 
+        type_defs.push('\n');
         type_defs.push_str(
-            TsFormat::format(
-                quote! {
-
-                    export type { #(#type_imports),* };
-                    export { #(#class_imports),* };
-
-                }
-                .to_string(),
-            )
-            .as_str(),
+            &quote! {
+                export type { #(#type_imports),* };
+                export { #(#class_imports),* };
+            }
+            .to_string(),
         );
 
         let type_defs_name = format!("./{type_defs_name}");
@@ -431,13 +427,11 @@ impl RustTypeDefs {
         } else {
             quote! { import type { #(#type_imports),* } from #type_defs_name; }
         };
-        let imports = TsFormat::format(
-            quote! {
-                #type_imports
-                import { #(#class_imports),* } from #type_defs_name;
-            }
-            .to_string(),
-        );
+        let imports = quote! {
+            #type_imports
+            import { #(#class_imports),* } from #type_defs_name;
+        }
+        .to_string();
 
         (type_defs, imports)
     }

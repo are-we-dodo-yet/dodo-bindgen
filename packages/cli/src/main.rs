@@ -1,5 +1,6 @@
 use std::fs::create_dir_all;
 use std::io::Write;
+use std::process::Command;
 
 use dodo_bindgen_codegen::{FfiLib, TsModule};
 
@@ -115,10 +116,12 @@ fn main() -> Result<()> {
     let opts = args.to_codegen_opts(file_name.to_string(), metadata.lib_name.clone());
     let module = TsModule::new(items, &opts);
 
+    let module_path = out_path.join(file_name);
+    let mut written = vec![module_path.clone()];
     if args.inline {
         let module = module.generate_single(&opts);
         let mut module_file =
-            std::fs::File::create(out_path.join(file_name)).expect("failed to create module file");
+            std::fs::File::create(&module_path).expect("failed to create module file");
         module_file
             .write_all(module.as_bytes())
             .expect("failed to write into module file");
@@ -126,16 +129,31 @@ fn main() -> Result<()> {
         let (module, type_defs) = module.generate_multiple(&opts, "rust_type.ts");
 
         let mut module_file =
-            std::fs::File::create(out_path.join(file_name)).expect("failed to create module file");
+            std::fs::File::create(&module_path).expect("failed to create module file");
         module_file
             .write_all(module.as_bytes())
             .expect("failed to write into module file");
 
-        let mut typedefs_file = std::fs::File::create(out_path.join("rust_type.ts"))
-            .expect("failed to create typedefs file");
+        let typedefs_path = out_path.join("rust_type.ts");
+        let mut typedefs_file =
+            std::fs::File::create(&typedefs_path).expect("failed to create typedefs file");
         typedefs_file
             .write_all(type_defs.as_bytes())
             .expect("failed to write into typedefs file");
+        written.push(typedefs_path);
+    }
+
+    match Command::new("deno")
+        .args(["fmt", "--quiet"])
+        .args(&written)
+        .current_dir(&out_path)
+        .status()
+    {
+        Ok(status) if status.success() => {},
+        Ok(status) => {
+            eprintln!("warning: `deno fmt` exited with {status}, output left unformatted")
+        },
+        Err(err) => eprintln!("warning: failed to run `deno fmt`: {err}, output left unformatted"),
     }
 
     println!("{} ready", metadata.pkg_name);

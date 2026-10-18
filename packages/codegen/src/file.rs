@@ -2,9 +2,7 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 
 use crate::ffi::FfiSymbol;
 use crate::util::*;
-use crate::{
-    ClassDefs, FfiFunction, FfiLib, FfiType, FunctionDefs, RustTypeDefs, TsFormat, UserDefinedDefs,
-};
+use crate::{ClassDefs, FfiFunction, FfiLib, FfiType, FunctionDefs, RustTypeDefs, UserDefinedDefs};
 use dodo_bindgen_rust_ir::{Item, ItemClass, ItemFn, ItemHelper, ItemMethod, ItemTs, Type};
 use syn::Ident;
 
@@ -266,7 +264,7 @@ impl TsModule {
         let functions = functions.to_token_stream().to_string();
         let class_defs = class_defs.print();
 
-        TsFormat::format(format!(
+        expand_raw(format!(
             "// deno-lint-ignore-file\n
             {ffi_lib}
             {type_defs}
@@ -302,7 +300,7 @@ impl TsModule {
         let functions = functions.to_token_stream().to_string();
         let class_defs = class_defs.print();
 
-        let module = TsFormat::format(format!(
+        let module = expand_raw(format!(
             "
             {imports}
             {ffi_lib}

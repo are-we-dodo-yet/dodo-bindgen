@@ -3,15 +3,17 @@ source: packages/codegen/src/fn_.rs
 expression: "print(func(vec![arg(u8_ty.clone(), Abi::U8)], u8_ty, Abi::U8))"
 ---
 const __dodo_lib = new URL(
-    `./lib.${Deno.build.target}.${
-        ({ windows: "dll", darwin: "dylib" } as Record<string, string>)[Deno.build.os] ?? "so"
-    }`,
-    import.meta.url,
+  `./lib.${Deno.build.target}.${
+    ({ windows: "dll", darwin: "dylib" } as Record<string, string>)[
+      Deno.build.os
+    ] ?? "so"
+  }`,
+  import.meta.url,
 );
 const { symbols } = Deno.dlopen(__dodo_lib, {
-    __dodo_crate_test_fn: { parameters: ["u8"], result: "u8" },
+  __dodo_crate_test_fn: { parameters: ["u8"], result: "u8" },
 });
 export function testFn(arg_0: number): number {
-    const out = symbols.__dodo_crate_test_fn(arg_0);
-    return out! as number;
+  const out = symbols.__dodo_crate_test_fn(arg_0);
+  return out! as number;
 }

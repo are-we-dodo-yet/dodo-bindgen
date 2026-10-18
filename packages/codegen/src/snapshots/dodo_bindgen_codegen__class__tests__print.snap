@@ -5,24 +5,26 @@ expression: generate(items)
 // deno-lint-ignore-file
 
 const __dodo_lib = new URL(
-    `./lib.${Deno.build.target}.${
-        ({ windows: "dll", darwin: "dylib" } as Record<string, string>)[Deno.build.os] ?? "so"
-    }`,
-    import.meta.url,
+  `./lib.${Deno.build.target}.${
+    ({ windows: "dll", darwin: "dylib" } as Record<string, string>)[
+      Deno.build.os
+    ] ?? "so"
+  }`,
+  import.meta.url,
 );
 const { symbols } = Deno.dlopen(__dodo_lib, {
-    __dodo_crate_CustomType_drop: { parameters: ["pointer"], result: "void" },
-    __dodo_crate_CustomType_test_fn: { parameters: ["pointer"], result: "void" },
+  __dodo_crate_CustomType_drop: { parameters: ["pointer"], result: "void" },
+  __dodo_crate_CustomType_test_fn: { parameters: ["pointer"], result: "void" },
 });
 
 export class CustomType extends RustPrototype<CustomType> {
-    [Symbol.dispose]() {
-        if (this.ptr) symbols.__dodo_crate_CustomType_drop(this.take());
-    }
-    testFn() {
-        symbols.__dodo_crate_CustomType_test_fn(this.borrowPtr());
-    }
-    get answer(): number {
-        return 42;
-    }
+  [Symbol.dispose]() {
+    if (this.ptr) symbols.__dodo_crate_CustomType_drop(this.take());
+  }
+  testFn() {
+    symbols.__dodo_crate_CustomType_test_fn(this.borrowPtr());
+  }
+  get answer(): number {
+    return 42;
+  }
 }

@@ -5,25 +5,27 @@ expression: generate(items)
 // deno-lint-ignore-file
 
 const __dodo_lib = new URL(
-    `./lib.${Deno.build.target}.${
-        ({ windows: "dll", darwin: "dylib" } as Record<string, string>)[Deno.build.os] ?? "so"
-    }`,
-    import.meta.url,
+  `./lib.${Deno.build.target}.${
+    ({ windows: "dll", darwin: "dylib" } as Record<string, string>)[
+      Deno.build.os
+    ] ?? "so"
+  }`,
+  import.meta.url,
 );
 const { symbols } = Deno.dlopen(__dodo_lib, {
-    __dodo_crate_RustString_drop: { parameters: ["pointer"], result: "void" },
-    __dodo_crate_echo: { parameters: ["pointer"], result: "void" },
-    __dodo_crate_RustString_new: { parameters: [], result: "pointer" },
+  __dodo_crate_RustString_drop: { parameters: ["pointer"], result: "void" },
+  __dodo_crate_echo: { parameters: ["pointer"], result: "void" },
+  __dodo_crate_RustString_new: { parameters: [], result: "pointer" },
 });
 
 export class RustString extends RustPrototype<RustString> {
-    [Symbol.dispose]() {
-        if (this.ptr) symbols.__dodo_crate_RustString_drop(this.take());
-    }
-    constructor() {
-        super(symbols.__dodo_crate_RustString_new());
-    }
+  [Symbol.dispose]() {
+    if (this.ptr) symbols.__dodo_crate_RustString_drop(this.take());
+  }
+  constructor() {
+    super(symbols.__dodo_crate_RustString_new());
+  }
 }
 export function echo(arg_0: RustBox<RustString>) {
-    symbols.__dodo_crate_echo(arg_0.take());
+  symbols.__dodo_crate_echo(arg_0.take());
 }

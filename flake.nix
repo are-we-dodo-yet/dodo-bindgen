@@ -64,6 +64,7 @@
             factory = craneLibDev.devShell;
             packages = with pkgs; [
               cargo-insta
+              deno
             ];
           };
           formatter = pkgs.nixfmt;

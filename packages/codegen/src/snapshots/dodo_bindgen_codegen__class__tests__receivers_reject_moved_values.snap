@@ -5,34 +5,39 @@ expression: generate(items)
 // deno-lint-ignore-file
 
 const __dodo_lib = new URL(
-    `./lib.${Deno.build.target}.${
-        ({ windows: "dll", darwin: "dylib" } as Record<string, string>)[Deno.build.os] ?? "so"
-    }`,
-    import.meta.url,
+  `./lib.${Deno.build.target}.${
+    ({ windows: "dll", darwin: "dylib" } as Record<string, string>)[
+      Deno.build.os
+    ] ?? "so"
+  }`,
+  import.meta.url,
 );
 const { symbols } = Deno.dlopen(__dodo_lib, {
-    __dodo_crate_Encoder_drop: { parameters: ["pointer"], result: "void" },
-    __dodo_crate_Encoder_len: { parameters: ["pointer"], result: "pointer" },
-    __dodo_crate_Encoder_append_frame: { parameters: ["pointer"], result: "void" },
-    __dodo_crate_Encoder_finish: { parameters: ["pointer"], result: "void" },
+  __dodo_crate_Encoder_drop: { parameters: ["pointer"], result: "void" },
+  __dodo_crate_Encoder_len: { parameters: ["pointer"], result: "pointer" },
+  __dodo_crate_Encoder_append_frame: {
+    parameters: ["pointer"],
+    result: "void",
+  },
+  __dodo_crate_Encoder_finish: { parameters: ["pointer"], result: "void" },
 });
 
 export class Encoder extends RustPrototype<Encoder> {
-    [Symbol.dispose]() {
-        if (this.ptr) symbols.__dodo_crate_Encoder_drop(this.take());
-    }
-    len(): number {
-        const out = symbols.__dodo_crate_Encoder_len(this.borrowPtr());
-        return out! as number;
-    }
-    appendFrame() {
-        const ptr = this.borrowPtr();
-        this.ptr = null;
-        symbols.__dodo_crate_Encoder_append_frame(ptr);
-        this.ptr = ptr;
-    }
-    finish() {
-        const ptr = this.take();
-        symbols.__dodo_crate_Encoder_finish(ptr);
-    }
+  [Symbol.dispose]() {
+    if (this.ptr) symbols.__dodo_crate_Encoder_drop(this.take());
+  }
+  len(): number {
+    const out = symbols.__dodo_crate_Encoder_len(this.borrowPtr());
+    return out! as number;
+  }
+  appendFrame() {
+    const ptr = this.borrowPtr();
+    this.ptr = null;
+    symbols.__dodo_crate_Encoder_append_frame(ptr);
+    this.ptr = ptr;
+  }
+  finish() {
+    const ptr = this.take();
+    symbols.__dodo_crate_Encoder_finish(ptr);
+  }
 }

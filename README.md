@@ -47,7 +47,7 @@ Then, run this command in your project's package folder (not the workspace folde
 dodo-bindgen
 ```
 
-This will automatically generate a TypeScript module in `<pkg_root>/lib/<your_module>`, along with another module `rust_type.ts` that contains TypeScript representations of Rust types.
+This will automatically generate a TypeScript module in `<pkg_root>/lib/<your_module>`, along with another module `rust_type.ts` that contains TypeScript representations of Rust types. Generated files are formatted with `deno fmt`, so your `deno.json` formatting options apply.
 
 Finally, you can write your TypeScript code and import the functions from the Rust code. Function and method names are converted to camelCase (`test_1` becomes `test1`), and a static `fn new() -> Self` becomes the class constructor.
 

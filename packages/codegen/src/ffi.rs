@@ -232,6 +232,6 @@ mod tests {
         let eager = ffi_lib.to_token_stream().to_string();
         ffi_lib.lazy = true;
         let lazy = ffi_lib.to_token_stream().to_string();
-        insta::assert_snapshot!(crate::TsFormat::format(format!("{eager}\n{lazy}")));
+        insta::assert_snapshot!(crate::util::deno_fmt(format!("{eager}\n{lazy}")));
     }
 }

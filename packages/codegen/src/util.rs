@@ -1,9 +1,5 @@
 use std::cell::RefCell;
-use std::path::PathBuf;
 
-use dprint_plugin_typescript::configuration::ConfigurationBuilder;
-use dprint_plugin_typescript::parsing::{ParseOptions, parse_program};
-use dprint_plugin_typescript::{FormatParsedSourceOptions, format_parsed_source};
 use proc_macro2::Ident;
 pub use quote::{ToTokens, format_ident, quote};
 
@@ -18,7 +14,7 @@ pub fn raw(text: impl Into<String>) -> Ident {
     })
 }
 
-fn expand_raw(mut source: String) -> String {
+pub fn expand_raw(mut source: String) -> String {
     RAW.with_borrow(|raw| {
         for (i, text) in raw.iter().enumerate().rev() {
             let placeholder = format!("__dodo_raw_{i}__");
@@ -30,36 +26,29 @@ fn expand_raw(mut source: String) -> String {
     source
 }
 
-pub struct TsFormat;
+#[cfg(test)]
+pub fn deno_fmt(source: String) -> String {
+    use std::io::Write;
+    use std::process::{Command, Stdio};
 
-impl TsFormat {
-    pub fn format(source: String) -> String {
-        let source = expand_raw(source);
-        let parsed_source = parse_program(ParseOptions {
-            path: &PathBuf::from("generated.ts"),
-            extension: Some("ts"),
-            text: source.into(),
-        })
-        .map_err(|err| {
-            eprintln!("failed to parse TypeScript code: {:#?}", err);
-            panic!()
-        })
+    let mut child = Command::new("deno")
+        .args(["fmt", "--ext", "ts", "-"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("failed to spawn `deno fmt`, is deno on PATH?");
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(expand_raw(source).as_bytes())
         .unwrap();
-
-        let config = &ConfigurationBuilder::new()
-            .indent_width(4)
-            .line_width(100)
-            .build();
-
-        format_parsed_source(
-            FormatParsedSourceOptions {
-                source: &parsed_source,
-                syntax: parsed_source.syntax(),
-                config,
-                external_formatter: None,
-            }, // &module,
-        )
-        .expect("failed to format TypeScript output")
-        .unwrap_or(String::new())
-    }
+    let output = child.wait_with_output().unwrap();
+    assert!(
+        output.status.success(),
+        "deno fmt failed:\n{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    String::from_utf8(output.stdout).unwrap()
 }

@@ -9,4 +9,3 @@ pub use ffi::{FfiFunction, FfiInterface, FfiLib, FfiType};
 pub use file::{CodegenOpts, TsModule};
 pub use fn_::{FunctionDefs, TsMethod};
 pub use ty::{RustType, RustTypeDefs, UserDefinedDefs};
-pub use util::TsFormat;

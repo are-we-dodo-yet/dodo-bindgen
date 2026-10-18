@@ -266,7 +266,7 @@ impl ToTokens for FunctionDefs {
 #[cfg(test)]
 mod print_tests {
     use super::*;
-    use crate::{TsFormat, TsModule};
+    use crate::TsModule;
     use dodo_bindgen_rust_ir::{Abi, Arg, Type, TypeNumeric};
 
     fn arg(ty: Type, abi: Abi) -> Arg {
@@ -294,7 +294,7 @@ mod print_tests {
         module.ffi_lib.lib_name = "lib".to_string();
         let method = item.unwrap(&mut module, None);
         module.functions.push(method);
-        TsFormat::format(format!(
+        deno_fmt(format!(
             "{}\n{}",
             module.ffi_lib.to_token_stream(),
             module.functions.to_token_stream()
@@ -382,8 +382,6 @@ mod print_tests {
         let method = item.unwrap(&mut module, None);
         assert!(module.uses_pin);
         module.functions.push(method);
-        insta::assert_snapshot!(TsFormat::format(
-            module.functions.to_token_stream().to_string()
-        ));
+        insta::assert_snapshot!(deno_fmt(module.functions.to_token_stream().to_string()));
     }
 }
