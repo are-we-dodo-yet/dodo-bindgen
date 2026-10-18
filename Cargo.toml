@@ -14,9 +14,9 @@ exclude = ["packages/test"]
 
 [workspace.package]
 edition = "2024"
-description = "An FFI bindings generator for Deno"
+description = "An FFI bindings generator for Dodo"
 readme = "README.md"
-repository = "https://github.com/kzha0/deno-bindgen2/"
+repository = "https://github.com/are-we-dodo-yet/dodo-bindgen/"
 license = "MIT"
 version = "2.0.0"
 
@@ -41,7 +41,10 @@ prettyplease = "0.3"
 clap = { version = "4.5", features = ["derive"] }
 inquire = "0.7.5"
 cargo_metadata = "0.18.1"
-object = { version = "0.39", default-features = false, features = ["read", "std"] }
+object = { version = "0.39", default-features = false, features = [
+    "read",
+    "std",
+] }
 insta = "1"
 
 [profile.release-minimal]
