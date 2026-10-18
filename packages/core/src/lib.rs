@@ -1,8 +1,12 @@
+extern crate self as dodo_bindgen;
+
 mod convert;
+mod js_string;
 mod rust_string;
 
 pub use convert::{AbiType, Describe, Lift, Lower, Opaque};
 pub use dodo_bindgen_macros::dodo_bindgen;
+pub use js_string::{JsBuffer, JsStr, JsString, RawJsString};
 
 #[doc(hidden)]
 pub mod __private {

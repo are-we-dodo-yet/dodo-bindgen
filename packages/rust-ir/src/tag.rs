@@ -1,9 +1,12 @@
 pub const SCHEMA_VERSION: u8 = 1;
 
+pub const JS_STRING_FREE_SYMBOL: &str = "__dodo_js_string_free";
+
 pub mod kind {
     pub const FN: u8 = 1;
     pub const METHOD: u8 = 2;
     pub const CLASS: u8 = 3;
+    pub const TS: u8 = 4;
 }
 
 pub mod receiver {
@@ -47,6 +50,7 @@ pub mod ty {
     pub const ARRAY: u8 = 26;
     pub const OBJECT: u8 = 27;
     pub const OPAQUE: u8 = 28;
+    pub const JS_STRING: u8 = 29;
 }
 
 pub mod abi {

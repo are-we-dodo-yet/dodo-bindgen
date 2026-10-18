@@ -119,6 +119,7 @@ impl TsMethod {
                         | RustType::RefMut(_)
                         | RustType::Unsupported => quote! { #fn_arg },
                         RustType::Char => quote! { #fn_arg.get() },
+                        RustType::JsString => quote! { __dodo_encode_str(#fn_arg) },
                         _ => quote! { #fn_arg.take() },
                     }),
                 };
@@ -127,24 +128,20 @@ impl TsMethod {
 
         let mut stmts = TokenStream::new();
 
-        let mut ident = quote! { #ident };
-
-        let fn_output;
+        let (async_, await_) = if self.non_blocking {
+            (quote! { async }, quote! { await })
+        } else {
+            (TokenStream::new(), TokenStream::new())
+        };
+        let mut static_ = TokenStream::new();
+        let fn_output = match (output, self.non_blocking) {
+            (RustType::Void, false) => TokenStream::new(),
+            (rest, true) => quote! { : Promise<#rest> },
+            (rest, false) => quote! { : #rest },
+        };
         let call_expr = match output {
-            RustType::Void => {
-                fn_output = TokenStream::new();
-                quote! { symbols.#ffi_ident }
-            },
-            rest => {
-                if self.non_blocking {
-                    ident = quote! { async #ident };
-                    fn_output = quote! { : Promise<#rest> };
-                    quote! { const out = await symbols.#ffi_ident }
-                } else {
-                    fn_output = quote! { : #rest };
-                    quote! { const out = symbols.#ffi_ident }
-                }
-            },
+            RustType::Void => quote! { #await_ symbols.#ffi_ident },
+            _ => quote! { const out = #await_ symbols.#ffi_ident },
         };
 
         let generate_return_stmt = || -> TokenStream {
@@ -160,6 +157,9 @@ impl TsMethod {
                 | RustType::Unsupported => quote! {
                     return out! as #output;
                 },
+                RustType::JsString => quote! {
+                    return __dodo_decode_str(out);
+                },
                 rest => quote! {
                     return new #rest(out!) as #output;
                 },
@@ -169,7 +169,7 @@ impl TsMethod {
         if let Some(assoc) = assoc {
             stmts.extend(match assoc {
                 Receiver::Static => {
-                    ident = quote! { static #ident };
+                    static_ = quote! { static };
                     quote! {
                         #call_expr(#(#call_args),*);
                     }
@@ -204,8 +204,14 @@ impl TsMethod {
             stmts.extend(generate_return_stmt());
         }
 
+        let head = if self_ty.is_some() {
+            quote! { #static_ #async_ #ident }
+        } else {
+            quote! { export #async_ function #ident }
+        };
+
         quote! {
-            #ident(#(#fn_args),*) #fn_output {
+            #head(#(#fn_args),*) #fn_output {
                 #stmts
             }
 
@@ -216,17 +222,7 @@ impl TsMethod {
 impl ToTokens for FunctionDefs {
     fn to_tokens(&self, tokens: &mut TokenStream) {
         for method in &self.functions {
-            let async_ = if method.non_blocking {
-                quote! { async }
-            } else {
-                TokenStream::new()
-            };
-
-            let method = method.print();
-
-            tokens.extend(quote! {
-                export #async_ function #method
-            });
+            tokens.extend(method.print());
         }
     }
 }
@@ -302,7 +298,7 @@ mod print_tests {
                 ),
                 arg(Type::Ref(Box::new(Type::Str)), Abi::Pointer),
                 arg(Type::Box(Box::new(custom)), Abi::Pointer),
-                arg(Type::Vec(Box::new(Type::String)), Abi::Pointer),
+                arg(Type::Vec(Box::new(Type::Bool)), Abi::Pointer),
             ],
             Type::Void,
             Abi::Void,
@@ -310,5 +306,18 @@ mod print_tests {
         assert!(ffi.contains(r#"parameters: ["pointer", "pointer", "pointer", "pointer"]"#));
         assert!(functions.contains("arg_2: RustBox<CustomType>"));
         assert!(functions.contains("arg_3.take()"));
+    }
+
+    #[test]
+    fn test_js_string() {
+        let (ffi, functions) = print(func(
+            vec![arg(Type::JsString, Abi::Buffer)],
+            Type::JsString,
+            Abi::Pointer,
+        ));
+        assert!(ffi.contains(r#"parameters: ["buffer"], result: "pointer""#));
+        assert!(functions.contains("export function test_fn(arg_0: string): string {"));
+        assert!(functions.contains("symbols.__dodo_crate_test_fn(__dodo_encode_str(arg_0))"));
+        assert!(functions.contains("return __dodo_decode_str(out);"));
     }
 }

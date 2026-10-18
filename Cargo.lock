@@ -104,7 +104,7 @@ checksum = "f2032f911046de80f0a198e0901378627c33f59ea0ac00e363d481118bd70a53"
 
 [[package]]
 name = "bench"
-version = "1.0.2"
+version = "2.0.0"
 dependencies = [
  "dodo-bindgen",
  "dodo-bindgen-rust-ir",
@@ -304,13 +304,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "deno-bindgen2-test"
-version = "0.1.0"
-dependencies = [
- "dodo-bindgen",
-]
-
-[[package]]
 name = "displaydoc"
 version = "0.2.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -323,7 +316,7 @@ dependencies = [
 
 [[package]]
 name = "dodo-bindgen"
-version = "1.0.2"
+version = "2.0.0"
 dependencies = [
  "dodo-bindgen-macros",
  "dodo-bindgen-rust-ir",
@@ -331,7 +324,7 @@ dependencies = [
 
 [[package]]
 name = "dodo-bindgen-cli"
-version = "1.0.2"
+version = "2.0.0"
 dependencies = [
  "cargo_metadata",
  "clap",
@@ -343,7 +336,7 @@ dependencies = [
 
 [[package]]
 name = "dodo-bindgen-codegen"
-version = "1.0.2"
+version = "2.0.0"
 dependencies = [
  "dodo-bindgen-rust-ir",
  "dprint-plugin-typescript",
@@ -353,8 +346,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "dodo-bindgen-example"
+version = "0.1.0"
+dependencies = [
+ "dodo-bindgen",
+]
+
+[[package]]
 name = "dodo-bindgen-macros"
-version = "1.0.2"
+version = "2.0.0"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -363,7 +363,7 @@ dependencies = [
 
 [[package]]
 name = "dodo-bindgen-rust-ir"
-version = "1.0.2"
+version = "2.0.0"
 
 [[package]]
 name = "dprint-core"

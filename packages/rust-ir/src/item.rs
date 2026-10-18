@@ -8,6 +8,7 @@ pub enum Item {
     Fn(ItemFn),
     Method(ItemMethod),
     Class(ItemClass),
+    Ts(ItemTs),
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -49,4 +50,11 @@ pub struct ItemClass {
     pub name: String,
     pub drop_symbol: String,
     pub doc: String,
+    pub ty: Type,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct ItemTs {
+    pub class: String,
+    pub code: String,
 }

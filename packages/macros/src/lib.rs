@@ -5,8 +5,9 @@ use syn::punctuated::Punctuated;
 use syn::spanned::Spanned;
 use syn::visit_mut::VisitMut;
 use syn::{
-    Attribute, Error, Expr, ExprLit, FnArg, Ident, ImplItem, Item, ItemImpl, Lit, Meta, Pat,
-    ReceiverKind, Result, ReturnType, Signature, Token, Type, parse_quote,
+    Attribute, Error, Expr, ExprLit, FnArg, Ident, ImplItem, ImplItemFn, Item, ItemImpl, Lit,
+    LitStr, Meta, Pat, ReceiverKind, Result, ReturnType, Signature, Token, Type, Visibility,
+    parse_quote,
 };
 
 #[proc_macro_attribute]
@@ -21,23 +22,22 @@ pub fn dodo_bindgen(
 
 fn expand(attr: TokenStream, input: TokenStream) -> Result<TokenStream> {
     let opts = Options::parse(attr)?;
-    let type_level = opts.non_blocking || opts.skip;
     match syn::parse2::<Item>(input)? {
         Item::Fn(item) => {
-            forbid(&item.sig.ident, "functions", opts.skip)?;
+            opts.allow(&["non_blocking"])?;
             expand_fn(&opts, item)
         },
         Item::Impl(item) => {
-            forbid(&item.impl_token, "impl blocks", type_level)?;
-            expand_impl(item)
+            opts.allow(&["foreign", "name", "ts"])?;
+            expand_impl(&opts, item)
         },
         Item::Struct(item) => {
-            forbid(&item.ident, "types", type_level)?;
-            expand_object(&item.attrs, &item.ident, &item.generics, quote!(#item))
+            opts.allow(&["ts"])?;
+            expand_object(&opts, &item.attrs, &item.ident, &item.generics, quote!(#item))
         },
         Item::Enum(item) => {
-            forbid(&item.ident, "types", type_level)?;
-            expand_object(&item.attrs, &item.ident, &item.generics, quote!(#item))
+            opts.allow(&["ts"])?;
+            expand_object(&opts, &item.attrs, &item.ident, &item.generics, quote!(#item))
         },
         item => Err(Error::new(
             item.span(),
@@ -50,36 +50,69 @@ fn expand(attr: TokenStream, input: TokenStream) -> Result<TokenStream> {
 struct Options {
     non_blocking: bool,
     skip: bool,
+    foreign: bool,
+    name: Option<LitStr>,
+    ts: Option<LitStr>,
+    spans: Vec<(&'static str, proc_macro2::Span)>,
 }
 
 impl Options {
     fn parse(attr: TokenStream) -> Result<Self> {
         let mut opts = Options::default();
-        let parser = Punctuated::<Ident, Token![,]>::parse_terminated;
-        for ident in syn::parse::Parser::parse2(parser, attr)? {
-            match ident.to_string().as_str() {
-                "non_blocking" => opts.non_blocking = true,
-                "skip" => opts.skip = true,
+        let parser = Punctuated::<Meta, Token![,]>::parse_terminated;
+        for meta in syn::parse::Parser::parse2(parser, attr)? {
+            let key = meta.path().get_ident().map(Ident::to_string).unwrap_or_default();
+            let key: &'static str = match (key.as_str(), &meta) {
+                ("non_blocking", Meta::Path(_)) => {
+                    opts.non_blocking = true;
+                    "non_blocking"
+                },
+                ("skip", Meta::Path(_)) => {
+                    opts.skip = true;
+                    "skip"
+                },
+                ("foreign", Meta::Path(_)) => {
+                    opts.foreign = true;
+                    "foreign"
+                },
+                ("name", Meta::NameValue(value)) => {
+                    opts.name = Some(lit_str(&value.value)?);
+                    "name"
+                },
+                ("ts", Meta::NameValue(value)) => {
+                    opts.ts = Some(lit_str(&value.value)?);
+                    "ts"
+                },
                 _ => {
                     return Err(Error::new(
-                        ident.span(),
-                        "unknown option, expected `non_blocking` or `skip`",
+                        meta.span(),
+                        "unknown option, expected one of `non_blocking`, `skip`, `foreign`, `name = \"...\"`, `ts = \"...\"`",
                     ));
                 },
-            }
+            };
+            opts.spans.push((key, meta.span()));
         }
         Ok(opts)
     }
+
+    fn allow(&self, allowed: &[&str]) -> Result<()> {
+        match self.spans.iter().find(|(key, _)| !allowed.contains(key)) {
+            Some((key, span)) => Err(Error::new(
+                *span,
+                format!("`{key}` is not supported here"),
+            )),
+            None => Ok(()),
+        }
+    }
 }
 
-fn forbid(span: &impl Spanned, what: &str, forbidden: bool) -> Result<()> {
-    if forbidden {
-        return Err(Error::new(
-            span.span(),
-            format!("this `#[dodo_bindgen]` option is not supported on {what}"),
-        ));
+fn lit_str(expr: &Expr) -> Result<LitStr> {
+    match expr {
+        Expr::Lit(ExprLit {
+            lit: Lit::Str(lit), ..
+        }) => Ok(lit.clone()),
+        expr => Err(Error::new(expr.span(), "expected a string literal")),
     }
-    Ok(())
 }
 
 fn private() -> TokenStream {
@@ -94,17 +127,24 @@ fn doc_string(attrs: &[Attribute]) -> String {
     attrs
         .iter()
         .filter_map(|attr| match &attr.meta {
-            Meta::NameValue(meta) if meta.path.is_ident("doc") => match &meta.value {
-                Expr::Lit(ExprLit {
-                    lit: Lit::Str(lit), ..
-                }) => Some(lit.value()),
-                _ => None,
-            },
+            Meta::NameValue(meta) if meta.path.is_ident("doc") => lit_str(&meta.value).ok(),
             _ => None,
         })
-        .map(|line| line.strip_prefix(' ').map(str::to_string).unwrap_or(line))
+        .map(|lit| {
+            let line = lit.value();
+            line.strip_prefix(' ').map(str::to_string).unwrap_or(line)
+        })
         .collect::<Vec<_>>()
         .join("\n")
+}
+
+fn short_hash(value: &str) -> String {
+    let hash = value
+        .bytes()
+        .fold(0xcbf29ce484222325u64, |hash, byte| {
+            (hash ^ byte as u64).wrapping_mul(0x100000001b3)
+        });
+    format!("{hash:016x}")
 }
 
 struct StaticLifetimes;
@@ -126,6 +166,21 @@ fn with_static_lifetimes(ty: &Type) -> Type {
     let mut ty = ty.clone();
     StaticLifetimes.visit_type_mut(&mut ty);
     ty
+}
+
+struct ReplaceSelf<'a>(&'a Type);
+
+impl VisitMut for ReplaceSelf<'_> {
+    fn visit_type_mut(&mut self, ty: &mut Type) {
+        if let Type::Path(path) = ty
+            && path.qself.is_none()
+            && path.path.is_ident("Self")
+        {
+            *ty = self.0.clone();
+            return;
+        }
+        syn::visit_mut::visit_type_mut(self, ty);
+    }
 }
 
 fn is_unit(ty: &Type) -> bool {
@@ -251,6 +306,27 @@ impl ExportSig {
         })
     }
 
+    fn replace_self(&mut self, self_ty: &Type) {
+        let mut visitor = ReplaceSelf(self_ty);
+        if let Some((_, ty)) = &mut self.receiver {
+            visitor.visit_type_mut(ty);
+        }
+        for Param { ty, .. } in self.params.iter_mut().flatten() {
+            visitor.visit_type_mut(ty);
+        }
+        visitor.visit_type_mut(&mut self.output);
+    }
+
+    fn receiver_tag(&self) -> TokenStream {
+        let p = private();
+        match self.receiver {
+            None => quote!(#p::tag::receiver::STATIC),
+            Some((ReceiverTy::Ref, _)) => quote!(#p::tag::receiver::REF),
+            Some((ReceiverTy::RefMut, _)) => quote!(#p::tag::receiver::REF_MUT),
+            Some((ReceiverTy::Owned, _)) => quote!(#p::tag::receiver::OWNED),
+        }
+    }
+
     fn shim(&self, symbol: &Ident, callee: TokenStream) -> TokenStream {
         let p = private();
         let mut params = Vec::new();
@@ -324,6 +400,15 @@ impl ExportSig {
     }
 }
 
+fn header(kind: TokenStream) -> TokenStream {
+    let p = private();
+    quote! {
+        #p::MetaBuf::new()
+            .u8(#p::tag::SCHEMA_VERSION)
+            .u8(#p::tag::kind::#kind)
+    }
+}
+
 fn export_static(meta_symbol: &Ident, meta: TokenStream) -> TokenStream {
     let p = private();
     quote! {
@@ -336,8 +421,42 @@ fn export_static(meta_symbol: &Ident, meta: TokenStream) -> TokenStream {
     }
 }
 
-fn expand_fn(opts: &Options, item: syn::ItemFn) -> Result<TokenStream> {
+fn class_meta(name: &str, drop_symbol: &Ident, doc: &str, self_ty: &TokenStream) -> TokenStream {
     let p = private();
+    let header = header(quote!(CLASS));
+    let drop_symbol = drop_symbol.to_string();
+    quote! {
+        #header
+            .str(::core::module_path!())
+            .str(#name)
+            .str(#drop_symbol)
+            .str(#doc)
+            .concat(<#self_ty as #p::Describe>::META)
+    }
+}
+
+fn ts_export(class: &str, ts: Option<&LitStr>) -> TokenStream {
+    let Some(ts) = ts else {
+        return TokenStream::new();
+    };
+    let header = header(quote!(TS));
+    let meta_symbol = format_ident!(
+        "DODO_META_{}_TS_{}_{}",
+        crate_name(),
+        class,
+        short_hash(&ts.value())
+    );
+    export_static(
+        &meta_symbol,
+        quote! {
+            #header
+                .str(#class)
+                .str(#ts)
+        },
+    )
+}
+
+fn expand_fn(opts: &Options, item: syn::ItemFn) -> Result<TokenStream> {
     let crate_name = crate_name();
     let sig = ExportSig::parse(&item.sig, false)?;
     let ident = &item.sig.ident;
@@ -346,16 +465,9 @@ fn expand_fn(opts: &Options, item: syn::ItemFn) -> Result<TokenStream> {
     let meta_symbol = format_ident!("DODO_META_{}_FN_{}", crate_name, name);
 
     let shim = sig.shim(&symbol, quote!(#ident));
+    let header = header(quote!(FN));
     let meta = sig.meta(&name, &symbol, &doc_string(&item.attrs), opts.non_blocking);
-    let export = export_static(
-        &meta_symbol,
-        quote! {
-            #p::MetaBuf::new()
-                .u8(#p::tag::SCHEMA_VERSION)
-                .u8(#p::tag::kind::FN)
-                .concat(#meta)
-        },
-    );
+    let export = export_static(&meta_symbol, quote!(#header.concat(#meta)));
 
     Ok(quote! {
         #item
@@ -364,7 +476,7 @@ fn expand_fn(opts: &Options, item: syn::ItemFn) -> Result<TokenStream> {
     })
 }
 
-fn bindgen_options(attrs: &mut Vec<Attribute>) -> Result<Options> {
+fn method_options(attrs: &mut Vec<Attribute>) -> Result<Options> {
     let mut opts = Options::default();
     let mut error = None;
     attrs.retain(|attr| {
@@ -378,7 +490,7 @@ fn bindgen_options(attrs: &mut Vec<Attribute>) -> Result<Options> {
                 Err(Error::new(meta.span(), "expected `#[dodo_bindgen(...)]`"))
             },
         };
-        match parsed {
+        match parsed.and_then(|parsed| parsed.allow(&["non_blocking", "skip"]).map(|_| parsed)) {
             Ok(parsed) => {
                 opts.non_blocking |= parsed.non_blocking;
                 opts.skip |= parsed.skip;
@@ -393,8 +505,65 @@ fn bindgen_options(attrs: &mut Vec<Attribute>) -> Result<Options> {
     }
 }
 
-fn expand_impl(mut item: ItemImpl) -> Result<TokenStream> {
-    let p = private();
+struct Method {
+    ident: Ident,
+    name: String,
+    opts: Options,
+    sig: ExportSig,
+    doc: String,
+}
+
+fn exported_methods(item: &mut ItemImpl, foreign: bool) -> Result<Vec<Method>> {
+    let mut methods = Vec::new();
+    for impl_item in &mut item.items {
+        let method = match impl_item {
+            ImplItem::Fn(method) => method,
+            other if foreign => {
+                return Err(Error::new(
+                    other.span(),
+                    "foreign impl blocks may only contain methods",
+                ));
+            },
+            _ => continue,
+        };
+        let opts = method_options(&mut method.attrs)?;
+        if opts.skip {
+            continue;
+        }
+        let ident = method.sig.ident.clone();
+        let name = ident.unraw().to_string();
+        if let "constructor" | "ptr" | "take" = name.as_str() {
+            return Err(Error::new(
+                ident.span(),
+                format!("`{name}` is reserved by the generated TypeScript class"),
+            ));
+        }
+        methods.push(Method {
+            ident,
+            name,
+            opts,
+            sig: ExportSig::parse(&method.sig, true)?,
+            doc: doc_string(&method.attrs),
+        });
+    }
+    Ok(methods)
+}
+
+fn method_meta(class: &str, method: &Method, symbol: &Ident) -> TokenStream {
+    let header = header(quote!(METHOD));
+    let receiver = method.sig.receiver_tag();
+    let meta = method
+        .sig
+        .meta(&method.name, symbol, &method.doc, method.opts.non_blocking);
+    quote! {
+        #header
+            .str(#class)
+            .u8(#receiver)
+            .concat(#meta)
+    }
+}
+
+fn expand_impl(opts: &Options, mut item: ItemImpl) -> Result<TokenStream> {
     if let Some((path, _)) = &item.trait_ {
         return Err(Error::new(
             path.span(),
@@ -407,14 +576,25 @@ fn expand_impl(mut item: ItemImpl) -> Result<TokenStream> {
             "generic impl blocks are not supported",
         ));
     }
-    let self_ty = &*item.self_ty;
-    let class = match self_ty {
+    if opts.foreign {
+        return expand_foreign_impl(opts, item);
+    }
+    if let Some(name) = &opts.name {
+        return Err(Error::new(
+            name.span(),
+            "`name` is only supported together with `foreign`",
+        ));
+    }
+
+    let p = private();
+    let self_ty = item.self_ty.clone();
+    let class = match &*self_ty {
         Type::Path(path) if path.qself.is_none() => {
             let segment = path.path.segments.last().unwrap();
             if !segment.arguments.is_none() {
                 return Err(Error::new(
                     segment.arguments.span(),
-                    "types with generic arguments are not supported",
+                    "types with generic arguments are not supported, use `#[dodo_bindgen(foreign, name = \"...\")]` for concrete instances",
                 ));
             }
             segment.ident.unraw().to_string()
@@ -427,52 +607,23 @@ fn expand_impl(mut item: ItemImpl) -> Result<TokenStream> {
     let mut consts = Vec::new();
     let mut exports = Vec::new();
 
-    for impl_item in &mut item.items {
-        let ImplItem::Fn(method) = impl_item else {
-            continue;
-        };
-        let opts = bindgen_options(&mut method.attrs)?;
-        if opts.skip {
-            continue;
-        }
-
-        let ident = &method.sig.ident;
-        let name = ident.unraw().to_string();
-        if let "constructor" | "ptr" | "take" = name.as_str() {
-            return Err(Error::new(
-                ident.span(),
-                format!("`{name}` is reserved by the generated TypeScript class"),
-            ));
-        }
-
-        let sig = ExportSig::parse(&method.sig, true)?;
-        let symbol = format_ident!("__dodo_{}_{}_{}", crate_name, class, name);
-        let meta_const = format_ident!("__dodo_meta_{}", name);
-        let meta_symbol = format_ident!("DODO_META_{}_METHOD_{}_{}", crate_name, class, name);
-
-        shims.push(sig.shim(&symbol, quote!(Self::#ident)));
-
-        let receiver = match sig.receiver {
-            None => quote!(#p::tag::receiver::STATIC),
-            Some((ReceiverTy::Ref, _)) => quote!(#p::tag::receiver::REF),
-            Some((ReceiverTy::RefMut, _)) => quote!(#p::tag::receiver::REF_MUT),
-            Some((ReceiverTy::Owned, _)) => quote!(#p::tag::receiver::OWNED),
-        };
-        let meta = sig.meta(
-            &name,
-            &symbol,
-            &doc_string(&method.attrs),
-            opts.non_blocking,
+    for method in exported_methods(&mut item, false)? {
+        let ident = &method.ident;
+        let symbol = format_ident!("__dodo_{}_{}_{}", crate_name, class, method.name);
+        let meta_const = format_ident!("__dodo_meta_{}", method.name);
+        let meta_symbol = format_ident!(
+            "DODO_META_{}_METHOD_{}_{}",
+            crate_name,
+            class,
+            method.name
         );
+
+        shims.push(method.sig.shim(&symbol, quote!(Self::#ident)));
+        let meta = method_meta(&class, &method, &symbol);
         consts.push(quote! {
             #[doc(hidden)]
             #[allow(non_upper_case_globals)]
-            const #meta_const: #p::MetaBuf = #p::MetaBuf::new()
-                .u8(#p::tag::SCHEMA_VERSION)
-                .u8(#p::tag::kind::METHOD)
-                .str(#class)
-                .u8(#receiver)
-                .concat(#meta);
+            const #meta_const: #p::MetaBuf = #meta;
         });
         exports.push(quote! {
             #[unsafe(no_mangle)]
@@ -481,6 +632,7 @@ fn expand_impl(mut item: ItemImpl) -> Result<TokenStream> {
                 <#self_ty>::#meta_const.into_array();
         });
     }
+    let ts = ts_export(&class, opts.ts.as_ref());
 
     Ok(quote! {
         #item
@@ -492,10 +644,105 @@ fn expand_impl(mut item: ItemImpl) -> Result<TokenStream> {
             #p::assert_describe::<#self_ty>();
             #(#exports)*
         };
+        #ts
+    })
+}
+
+fn expand_foreign_impl(opts: &Options, mut item: ItemImpl) -> Result<TokenStream> {
+    let p = private();
+    let Some(class) = opts.name.as_ref().map(LitStr::value) else {
+        return Err(Error::new(
+            item.impl_token.span,
+            "foreign impl blocks need a TypeScript class name: `#[dodo_bindgen(foreign, name = \"...\")]`",
+        ));
+    };
+    let self_ty = (*item.self_ty).clone();
+    let crate_name = crate_name();
+
+    let methods = exported_methods(&mut item, true)?;
+
+    let mut decls = Vec::new();
+    let mut impls = Vec::new();
+    for impl_item in &item.items {
+        let ImplItem::Fn(method) = impl_item else {
+            continue;
+        };
+        let mut sig = method.sig.clone();
+        sig.constness = None;
+        decls.push(quote!(#sig;));
+        let method = ImplItemFn {
+            vis: Visibility::Inherited,
+            sig,
+            ..method.clone()
+        };
+        impls.push(quote!(#method));
+    }
+
+    let mut shims = Vec::new();
+    let mut exports = Vec::new();
+    for mut method in methods {
+        method.sig.replace_self(&self_ty);
+        let ident = &method.ident;
+        let symbol = format_ident!("__dodo_{}_{}_{}", crate_name, class, method.name);
+        let meta_symbol = format_ident!(
+            "DODO_META_{}_METHOD_{}_{}",
+            crate_name,
+            class,
+            method.name
+        );
+        shims.push(
+            method
+                .sig
+                .shim(&symbol, quote!(<#self_ty as __DodoForeign>::#ident)),
+        );
+        exports.push(export_static(
+            &meta_symbol,
+            method_meta(&class, &method, &symbol),
+        ));
+    }
+
+    let drop_symbol = format_ident!("__dodo_{}_{}_drop", crate_name, class);
+    let class_symbol = format_ident!("DODO_META_{}_CLASS_{}", crate_name, class);
+    let class_export = export_static(
+        &class_symbol,
+        class_meta(
+            &class,
+            &drop_symbol,
+            &doc_string(&item.attrs),
+            &quote!(#self_ty),
+        ),
+    );
+    let ts = ts_export(&class, opts.ts.as_ref());
+
+    Ok(quote! {
+        const _: () = {
+            #[allow(non_camel_case_types, dead_code)]
+            trait __DodoForeign: Sized {
+                #(#decls)*
+            }
+
+            impl __DodoForeign for #self_ty {
+                #(#impls)*
+            }
+
+            #(#shims)*
+
+            #[doc(hidden)]
+            #[unsafe(no_mangle)]
+            #[allow(non_snake_case)]
+            extern "C" fn #drop_symbol(this: <#self_ty as #p::Lift>::Abi) {
+                ::core::mem::drop(unsafe { <#self_ty as #p::Lift>::lift(this) });
+            }
+
+            #(#exports)*
+            #class_export
+            #ts
+        };
     })
 }
 
 fn expand_object(
+    opts: &Options,
     attrs: &[Attribute],
     ident: &Ident,
     generics: &syn::Generics,
@@ -508,21 +755,12 @@ fn expand_object(
     let crate_name = crate_name();
     let name = ident.unraw().to_string();
     let drop_symbol = format_ident!("__dodo_{}_{}_drop", crate_name, name);
-    let drop_symbol_str = drop_symbol.to_string();
     let meta_symbol = format_ident!("DODO_META_{}_CLASS_{}", crate_name, name);
-    let doc = doc_string(attrs);
     let export = export_static(
         &meta_symbol,
-        quote! {
-            #p::MetaBuf::new()
-                .u8(#p::tag::SCHEMA_VERSION)
-                .u8(#p::tag::kind::CLASS)
-                .str(::core::module_path!())
-                .str(#name)
-                .str(#drop_symbol_str)
-                .str(#doc)
-        },
+        class_meta(&name, &drop_symbol, &doc_string(attrs), &quote!(#ident)),
     );
+    let ts = ts_export(&name, opts.ts.as_ref());
 
     Ok(quote! {
         #item
@@ -556,5 +794,6 @@ fn expand_object(
         }
 
         #export
+        #ts
     })
 }

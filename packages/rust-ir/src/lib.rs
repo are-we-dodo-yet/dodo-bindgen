@@ -12,5 +12,5 @@ mod ty;
 pub use abi::Abi;
 pub use decode::DecodeError;
 pub use encode::MetaBuf;
-pub use item::{Arg, Item, ItemClass, ItemFn, ItemMethod, Receiver};
+pub use item::{Arg, Item, ItemClass, ItemFn, ItemMethod, ItemTs, Receiver};
 pub use ty::{Type, TypeNumeric};

@@ -3,7 +3,7 @@ use alloc::string::String;
 use alloc::vec::Vec;
 use core::fmt;
 
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
 pub enum Type {
     #[default]
     Void,
@@ -33,9 +33,10 @@ pub enum Type {
         name: String,
     },
     Opaque,
+    JsString,
 }
 
-#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Hash)]
 pub enum TypeNumeric {
     U8,
     U16,
@@ -116,6 +117,7 @@ impl fmt::Display for Type {
             },
             Type::Object { module_path, name } => write!(f, "{module_path}::{name}"),
             Type::Opaque => f.write_str("Opaque<_>"),
+            Type::JsString => f.write_str("JsString"),
         }
     }
 }

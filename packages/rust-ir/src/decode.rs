@@ -4,7 +4,7 @@ use alloc::vec::Vec;
 use core::fmt;
 
 use crate::tag;
-use crate::{Abi, Arg, Item, ItemClass, ItemFn, ItemMethod, Receiver, Type, TypeNumeric};
+use crate::{Abi, Arg, Item, ItemClass, ItemFn, ItemMethod, ItemTs, Receiver, Type, TypeNumeric};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum DecodeError {
@@ -113,6 +113,7 @@ impl<'a> Reader<'a> {
                 Type::Object { module_path, name }
             },
             tag::ty::OPAQUE => Type::Opaque,
+            tag::ty::JS_STRING => Type::JsString,
             tag => return Err(DecodeError::UnknownTag { what: "type", tag }),
         })
     }
@@ -213,6 +214,11 @@ impl<'a> Reader<'a> {
                 name: self.str()?,
                 drop_symbol: self.str()?,
                 doc: self.str()?,
+                ty: self.ty()?,
+            }),
+            tag::kind::TS => Item::Ts(ItemTs {
+                class: self.str()?,
+                code: self.str()?,
             }),
             tag => {
                 return Err(DecodeError::UnknownTag {

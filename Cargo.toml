@@ -18,13 +18,13 @@ description = "An FFI bindings generator for Deno"
 readme = "README.md"
 repository = "https://github.com/kzha0/deno-bindgen2/"
 license = "MIT"
-version = "1.0.2"
+version = "2.0.0"
 
 [workspace.dependencies]
-dodo-bindgen = { version = "1.0.2", path = "packages/core" }
-dodo-bindgen-rust-ir = { version = "1.0.2", path = "packages/rust-ir" }
-dodo-bindgen-codegen = { version = "1.0.2", path = "packages/codegen" }
-dodo-bindgen-macros = { version = "1.0.2", path = "packages/macros" }
+dodo-bindgen = { version = "2.0.0", path = "packages/core" }
+dodo-bindgen-rust-ir = { version = "2.0.0", path = "packages/rust-ir" }
+dodo-bindgen-codegen = { version = "2.0.0", path = "packages/codegen" }
+dodo-bindgen-macros = { version = "2.0.0", path = "packages/macros" }
 
 proc-macro2 = "1"
 quote = "1"

@@ -103,7 +103,6 @@ type RustType =
 
 class RustBox<T extends RustType> extends RustPrototype<RustBox<T>> {}
 class RustStr extends RustPrototype<RustStr> {}
-class RustString extends RustPrototype<RustString> {}
 class RustSlice<T extends RustType> extends RustPrototype<RustSlice<T>> {}
 class RustVec<T extends RustType> extends RustPrototype<RustVec<T>> {}
 class RustTuple<T extends RustType[]> extends RustPrototype<RustTuple<T>> {}
@@ -137,7 +136,6 @@ export {
     RustPrototype,
     RustBox,
     RustStr,
-    RustString,
     RustSlice,
     RustVec,
     RustTuple,

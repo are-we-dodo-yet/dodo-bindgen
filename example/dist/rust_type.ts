@@ -1,5 +1,4 @@
 // deno-lint-ignore-file
-import { symbols } from "./libdeno_bindgen2_test.ts";
 
 class ValueMovedError extends Error {
     constructor() {
@@ -101,85 +100,6 @@ type RustType =
 
 class RustBox<T extends RustType> extends RustPrototype<RustBox<T>> {}
 class RustStr extends RustPrototype<RustStr> {}
-
-
-/**
- * A class interface for interacting with Rust strings and converting them
- * into and from JavaScript strings
- */
-class RustString extends RustPrototype<RustString> {
-
-    constructor(ptr: Deno.PointerValue) {
-        super(ptr);
-
-    }
-
-    protected borrow() {
-        if (this.ptr) {
-            const ptr = this.ptr as Deno.PointerObject;
-            return ptr as Deno.PointerObject<RustRef<RustString>>;
-        } else {
-            throw new ValueMovedError();
-        }
-    }
-
-    protected borrow_mut(callback: (ref: RustRefMut<RustString>) => void) {
-        if (this.ptr) {
-            const ptr = this.ptr as Deno.PointerObject;
-            this.ptr = null;
-            callback(ptr as RustRefMut<RustString>);
-            this.ptr = ptr as Deno.PointerObject<RustPrototype<RustString>>;
-        } else {
-            throw new ValueMovedError();
-        }
-    }
-
-    /**
-     * Create and allocate an empty RustString instance
-     */
-    static new() {
-        const ptr = symbols.__RustString__new();
-        return new RustString(ptr!);
-    }
-
-    /**
-     * Create a RustString from a JavaScript string
-     */
-    static from(string: string) {
-        const buf = new TextEncoder().encode(string);
-        const ptr = symbols.__RustString__from(buf, buf.byteLength);
-        return new RustString(ptr!);
-    }
-
-    /**
-     * Get this RustString's contents as a JavaScript string
-     */
-    into() {
-        const ptr = symbols.__RustString__into_ptr(this.borrow());
-        const len = symbols.__RustString__into_len(this.borrow());
-        const buf = Deno.UnsafePointerView.getArrayBuffer(ptr!, len);
-        const string = new TextDecoder().decode(buf);
-        return string;
-    }
-
-    /**
-     * Append a JavaScript string to the contents of this RustString
-     */
-    push(string: string) {
-        this.borrow_mut((ref_mut) => {
-            const buf = new TextEncoder().encode(string);
-            symbols.__RustString__push(ref_mut, buf, buf.byteLength);
-        });
-    }
-
-    [Symbol.dispose]() {
-        const ptr = this.take();
-        this.ptr = null;
-        symbols.__RustString__drop(ptr);
-    }
-}
-
-
 class RustSlice<T extends RustType> extends RustPrototype<RustSlice<T>> {}
 class RustVec<T extends RustType> extends RustPrototype<RustVec<T>> {}
 class RustTuple<T extends RustType[]> extends RustPrototype<RustTuple<T>> {}
@@ -193,5 +113,6 @@ export type {
     RustRefMut,
     RustU8,
     RustUnsupportedType,
+    RustUsize,
 };
-export { RustBox, RustChar, RustPrototype, RustSlice, RustStr, RustString, RustVec };
+export { RustBox, RustChar, RustPrototype, RustSlice, RustStr };

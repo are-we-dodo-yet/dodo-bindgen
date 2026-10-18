@@ -1,7 +1,7 @@
 use std::collections::BTreeSet;
 
 use crate::util::*;
-use crate::{ClassDefs, FfiInterface, FfiType, TsFormat, TsModule};
+use crate::{ClassDefs, FfiType, TsFormat, TsModule};
 use dodo_bindgen_rust_ir::{Abi, Type, TypeNumeric};
 use proc_macro2::TokenStream;
 use syn::Ident;
@@ -39,12 +39,12 @@ pub enum RustType {
     RefMut(Box<RustType>),
     Box(Box<RustType>),
     Str,
-    String,
     Slice(Box<RustType>),
     Vec(Box<RustType>),
     Tuple(Vec<RustType>),
     UserDefined(Ident),
     Unsupported, // generic deno pointer object
+    JsString,
 }
 
 /* -------------------------------------------------------------------------- */
@@ -74,6 +74,10 @@ impl TypeExt for Type {
                 },
                 _ => fallback(elem, module),
             }
+        }
+
+        if let Some(class) = module.class_types.get(&self) {
+            return RustType::UserDefined(class.clone());
         }
 
         let type_defs = &mut module.type_defs;
@@ -130,10 +134,6 @@ impl TypeExt for Type {
                 type_defs.insert(RustTypeList::Str);
                 RustType::Str
             },
-            Type::String => {
-                type_defs.insert(RustTypeList::String);
-                RustType::String
-            },
             Type::Slice(elem) => {
                 type_defs.insert(RustTypeList::Slice);
                 RustType::Slice(Box::new(elem.unwrap(module)))
@@ -151,7 +151,11 @@ impl TypeExt for Type {
                 module.user_defs.insert(ident.clone());
                 RustType::UserDefined(ident)
             },
-            Type::Array { .. } | Type::Opaque => {
+            Type::JsString => {
+                module.uses_js_string = true;
+                RustType::JsString
+            },
+            Type::String | Type::Array { .. } | Type::Opaque => {
                 type_defs.insert(RustTypeList::Unsupported);
                 RustType::Unsupported
             },
@@ -262,12 +266,12 @@ impl ToTokens for RustType {
             RustType::Box(elem) =>
             get_str_or_slice(elem, quote! { RustBox<#elem> }),
             RustType::Str => quote! { RustStr },
-            RustType::String => quote! { RustString },
             RustType::Slice(elem) => quote! { RustSlice<#elem> },
             RustType::Vec(elem) => quote! { RustVec<#elem> },
             RustType::Tuple(elem) => quote! { RustTuple<[#(#elem),*]> },
             RustType::UserDefined(ident) => quote! { #ident },
             RustType::Unsupported => quote! { RustUnsupportedType },
+            RustType::JsString => quote! { string },
         });
     }
 }
@@ -340,7 +344,6 @@ enum RustTypeList {
     RefMut,
     Box,
     Str,
-    String,
     Slice,
     Vec,
     Tuple,
@@ -374,7 +377,6 @@ impl ToTokens for RustTypeList {
             RustTypeList::RefMut => quote! { RustRefMut },
             RustTypeList::Box => quote! { RustBox },
             RustTypeList::Str => quote! { RustStr },
-            RustTypeList::String => quote! { RustString },
             RustTypeList::Slice => quote! { RustSlice },
             RustTypeList::Vec => quote! { RustVec },
             RustTypeList::Tuple => quote! { RustTuple },
@@ -403,30 +405,6 @@ impl<'a> FileStr<'a> {
             .next()
             .expect("start marker is missing a closing delimiter")
     }
-    /// Find zero or more occurences of a section matched by a start and end
-    /// marker and take it out of a string, returning the result after taking
-    /// out those sections
-    fn slice_out(self, start_marker: &'a str, end_marker: &'a str) -> Vec<&'a str> {
-        let mut out = Vec::new();
-        let match_count = self.store.matches(start_marker).count();
-        if match_count > 0 {
-            if match_count == self.store.matches(end_marker).count() {
-                let mut rest = self.store;
-                for _ in 0..match_count {
-                    let (left, right) = rest.split_once(start_marker).unwrap();
-                    out.push(left);
-                    let (_, right) = right.split_once(end_marker).unwrap();
-                    rest = right;
-                }
-                out.push(rest);
-            } else {
-                panic!("slice out marker is missing a closing pair");
-            }
-        } else {
-            out.push(self.store);
-        }
-        out
-    }
 }
 
 /* -------------------------------------------------------------------------- */
@@ -439,12 +417,6 @@ impl<'a> FileStr<'a> {
 #[derive(Clone, Debug, Default)]
 pub struct RustTypeDefs {
     store: BTreeSet<RustTypeList>,
-    /// Whether to use the extended variants of the rust type declarations which
-    /// include methods for interacting with the underlying rust data structure
-    ///
-    /// If using extended types, prompt user whether to embed the string utility
-    /// functions as a dylib in the user's library or to fetch it remotely
-    pub extended: bool,
 }
 
 impl RustTypeDefs {
@@ -455,7 +427,7 @@ impl RustTypeDefs {
 
 impl RustTypeDefs {
     /// Print rust types inline
-    pub fn print_inline(&self) -> (String, FfiInterface) {
+    pub fn print_inline(&self) -> String {
         const CONTENT_START: &str = "// <!-- deno-bindgen2-content-start -->\n";
         const CONTENT_END: &str = "// <!-- deno-bindgen2-content-end -->\n";
         const ALT_START: &str = "// <!-- deno-bindgen2-alt-type-start -->\n";
@@ -463,42 +435,12 @@ impl RustTypeDefs {
 
         let util_file = include_str!("../ts/util.ts");
         let core_file = include_str!("../ts/core.ts");
-        let extended_file = include_str!("../ts/extended.ts");
-
-        let util = FileStr::new(&util_file).slice_between(CONTENT_START, CONTENT_END);
-        let core_types = FileStr::new(&core_file).slice_between(CONTENT_START, CONTENT_END);
-
-        let ffi_interface;
 
         let mut module = String::new();
-        module.push_str(util);
-        module.push_str(core_types);
-        if self.extended {
-            let extended_types = FileStr::new(&extended_file).slice_between(ALT_START, ALT_END);
-            let extended_types = FileStr::new(extended_types).slice_out(
-                "// <!-- deno-bindgen2-ignore-start -->",
-                "// <!-- deno-bindgen2-ignore-end -->",
-            );
-            for slice in extended_types {
-                module.push_str(slice);
-            }
-
-            let _ffi_interface = <TokenStream as std::str::FromStr>::from_str(
-                FileStr::new(&extended_file).slice_between(
-                    "    // <!-- deno-bindgen2-ffi-symbols-start -->\n",
-                    "    // <!-- deno-bindgen2-ffi-symbols-end -->\n",
-                ),
-            )
-            .expect("failed to parse ffi symbol tokens");
-
-            ffi_interface = syn::parse2(_ffi_interface).expect("failed to parse ffi interface");
-        } else {
-            let core_alt_types = FileStr::new(&core_file).slice_between(ALT_START, ALT_END);
-            module.push_str(core_alt_types);
-            ffi_interface = FfiInterface::default();
-        }
-
-        (module, ffi_interface)
+        module.push_str(FileStr::new(util_file).slice_between(CONTENT_START, CONTENT_END));
+        module.push_str(FileStr::new(core_file).slice_between(CONTENT_START, CONTENT_END));
+        module.push_str(FileStr::new(core_file).slice_between(ALT_START, ALT_END));
+        module
     }
 
     /// Print rust types as a new file, along with an import statement
@@ -515,7 +457,6 @@ impl RustTypeDefs {
                 RustTypeList::Char
                 | RustTypeList::Box
                 | RustTypeList::Str
-                | RustTypeList::String
                 | RustTypeList::Slice
                 | RustTypeList::Vec
                 | RustTypeList::Tuple => class_imports.push(ty.to_token_stream()),
@@ -562,30 +503,11 @@ impl RustTypeDefs {
 #[cfg(test)]
 mod print_tests {
     use super::*;
-    use crate::{FfiLib, TsFormat};
 
     #[test]
     fn test_include_str() {
-        let type_defs = RustTypeDefs::default();
-        let (module, _) = type_defs.print_inline();
-        println!("{module}");
-    }
-
-    #[test]
-    fn test_print() {}
-
-    #[test]
-    fn print_type_def() {
-        let mut type_defs = RustTypeDefs::default();
-        type_defs.extended = true;
-        let (module, ffi_interface) = type_defs.print_inline();
-        let mut ffi_lib = FfiLib::default();
-        ffi_lib.interface = ffi_interface;
-
-        println!(
-            "{}",
-            TsFormat::format(ffi_lib.to_token_stream().to_string())
-        );
-        println!("{module}");
+        let module = RustTypeDefs::default().print_inline();
+        assert!(module.contains("abstract class RustPrototype"));
+        assert!(!module.contains("class RustString"));
     }
 }

@@ -16,8 +16,6 @@ This project aims to empower TypeScript development by bridging access to Rust's
 
 ## To use
 
-This library depends on nightly rust features. It is recommended to set your project on the [nightly tool chain](https://rust-lang.github.io/rustup/overrides.html#the-toolchain-file) to make sure the tool works as intended.
-
 Add the `dodo-bindgen` crate to your library crate's dependencies (note the spelling and dash `-` separator)
 
 ```toml
@@ -40,7 +38,7 @@ fn test_1() {
 
 #[dodo_bindgen]
 fn test_2(string: String) -> String {
-    format!("{} to Rust!", str)
+    format!("{} to Rust!", string)
 }
 ```
 
@@ -68,8 +66,7 @@ Finally, you can write your TypeScript code and import the functions with the sa
 
 ```ts
 // hello_world.ts
-import { test_1, test_2 } from "./dist/libmy_mod.ts";
-import { RustString } from "./dist/rust_type.ts";
+import { RustString, test_1, test_2 } from "./dist/libmy_mod.ts";
 
 test_1();
 
@@ -99,6 +96,50 @@ Hello from Deno to Rust!
 ```
 
 For additional code generation options, run `dodo-bindgen --help`
+
+### JavaScript strings
+
+`String` values cross the boundary as `RustString` handles. To work with plain JavaScript strings instead, use `JsStr` (borrowed, parameters only) and `JsString` (owned, parameters and return values):
+
+```rust
+#[dodo_bindgen]
+fn greet(name: JsStr) -> JsString {
+    format!("Hello, {name}!").into()
+}
+```
+
+```ts
+greet("Deno"); // "Hello, Deno!"
+```
+
+### Extending foreign types
+
+Types from other crates can be exposed as TypeScript classes with a `foreign` impl block. The block is turned into a private extension trait, so the orphan rule does not apply. Concrete instances of generic types work too:
+
+```rust
+#[dodo_bindgen(foreign, name = "Bytes")]
+impl Vec<u8> {
+    fn new() -> Self {
+        Vec::new()
+    }
+
+    fn len(&self) -> usize {
+        self.len()
+    }
+}
+```
+
+Every signature using `Vec<u8>` is then typed as `Bytes` in TypeScript. `RustString` itself is defined this way inside `dodo-bindgen`. Foreign classes that no exported item refers to are left out of the generated module.
+
+### Custom TypeScript
+
+Additional TypeScript class members can be attached to any exported struct, enum or impl block:
+
+```rust
+#[dodo_bindgen(ts = "override toString(): string { return this.into(); }")]
+```
+
+Every generated class also implements `[Symbol.dispose]`, so instances can be released with `using`.
 
 ## Examples
 

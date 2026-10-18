@@ -1,5 +1,5 @@
 [package]
-name = "deno-bindgen2-test"
+name = "dodo-bindgen-example"
 version = "0.1.0"
 edition = "2024"
 publish = false

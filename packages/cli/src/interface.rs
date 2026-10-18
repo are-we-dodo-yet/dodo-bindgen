@@ -36,22 +36,8 @@ pub struct Cli {
     /// Whether to print the rust type declarations in the same typescript
     /// module or to write it on a separate file. Useful when linking together
     /// multiple ffi libraries to use the same rust types
-    #[arg(short = 'i', long, group = "link")]
+    #[arg(short = 'i', long)]
     pub inline: bool,
-
-    /// If false, uses the opaque representations of rust types with no
-    /// implementation to interface with rust data structures
-    ///
-    /// If true, uses the extended rust types with methods for interfacing
-    /// with rust data structures, but embeds the ffi symbols on the same dyli
-    #[arg(short = 'e', long, default_value_t = true)]
-    pub extended: bool,
-
-    /// If provided, writes the extended rust types on a  separate
-    /// file and uses the dylib from this path for the typescript representation
-    /// of the extended rust types. Incompatible with `inline=true`
-    #[arg(short = 'm', long, group = "link")]
-    embedded: Option<PathBuf>,
 
     /// Set to false to disable guided mode
     #[arg(short = 'I', long)]
@@ -71,8 +57,6 @@ impl Cli {
                 .expect("unknown utf8 character on dylib path")
                 .to_string(),
             lazy: self.lazy,
-            extended: self.extended,
-            embedded: self.embedded.clone(),
         }
     }
 }

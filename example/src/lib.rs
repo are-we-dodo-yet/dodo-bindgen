@@ -92,11 +92,42 @@ fn test_path(arg0: std::string::String) -> std::string::String {
     arg0
 }
 
+#[dodo_bindgen(foreign, name = "Bytes")]
+impl Vec<u8> {
+    fn new() -> Self {
+        Vec::new()
+    }
+
+    fn push(&mut self, byte: u8) {
+        self.push(byte);
+    }
+
+    fn len(&self) -> usize {
+        self.len()
+    }
+}
+
+#[dodo_bindgen]
+fn greet(name: JsStr) -> JsString {
+    format!("Hello, {name}!").into()
+}
+
+#[dodo_bindgen(non_blocking)]
+fn shout(text: JsString) -> JsString {
+    text.to_uppercase().into()
+}
+
 #[dodo_bindgen]
 struct CustomType {}
 
-#[dodo_bindgen]
+#[dodo_bindgen(
+    ts = "describe(): string { return `CustomType at 0x${Deno.UnsafePointer.value(this.ptr).toString(16)}`; }"
+)]
 impl CustomType {
+    fn new() -> Self {
+        CustomType {}
+    }
+
     unsafe fn test_self(self) -> Self {
         self
     }

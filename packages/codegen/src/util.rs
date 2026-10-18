@@ -4,8 +4,6 @@ use dprint_plugin_typescript::configuration::ConfigurationBuilder;
 use dprint_plugin_typescript::parsing::{ParseOptions, parse_program};
 use dprint_plugin_typescript::{FormatParsedSourceOptions, format_parsed_source};
 pub use quote::{ToTokens, format_ident, quote};
-pub use syn::parse::Parse;
-pub use syn::{LitStr, Token, braced, bracketed};
 
 pub struct TsFormat;
 
