@@ -35,4 +35,5 @@ object = { version = "0.39", default-features = false, features = [
     "read",
     "std",
 ] }
+tempfile = "3.27"
 insta = "1"

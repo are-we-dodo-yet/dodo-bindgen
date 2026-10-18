@@ -208,6 +208,7 @@ dependencies = [
  "dodo-bindgen-rust-ir",
  "inquire",
  "object",
+ "tempfile",
 ]
 
 [[package]]

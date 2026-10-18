@@ -1,5 +1,6 @@
-use std::fs::create_dir_all;
-use std::io::Write;
+use std::fs::{self, File, create_dir_all};
+use std::io::{self, Write};
+use std::path::Path;
 use std::process::Command;
 
 use dodo_bindgen_codegen::{FfiLib, TsModule};
@@ -11,6 +12,19 @@ mod meta_reader;
 use cargo::Cargo;
 
 pub type Result<T> = std::result::Result<T, ()>;
+
+fn write_atomic(
+    destination: &Path,
+    fill: impl FnOnce(&mut File) -> io::Result<()>,
+) -> io::Result<()> {
+    let mut builder = tempfile::Builder::new();
+    #[cfg(unix)]
+    builder.permissions(std::os::unix::fs::PermissionsExt::from_mode(0o666));
+    let mut file = builder.tempfile_in(destination.parent().unwrap_or(Path::new(".")))?;
+    fill(file.as_file_mut())?;
+    file.persist(destination)?;
+    Ok(())
+}
 
 // planned module layout
 // main - entrypoint
@@ -102,7 +116,11 @@ fn main() -> Result<()> {
             .and_then(|extension| extension.to_str())
             .expect("library artifact has no extension");
         let destination = out_path.join(FfiLib::file_name(&metadata.lib_name, &target, extension));
-        std::fs::copy(&dylib_path, &destination).unwrap_or_else(|err| {
+        write_atomic(&destination, |file| {
+            io::copy(&mut File::open(&dylib_path)?, file)?;
+            file.set_permissions(fs::metadata(&dylib_path)?.permissions())
+        })
+        .unwrap_or_else(|err| {
             panic!(
                 "failed to copy `{}` to `{}`: {err}",
                 dylib_path.display(),
@@ -120,26 +138,17 @@ fn main() -> Result<()> {
     let mut written = vec![module_path.clone()];
     if args.inline {
         let module = module.generate_single(&opts);
-        let mut module_file =
-            std::fs::File::create(&module_path).expect("failed to create module file");
-        module_file
-            .write_all(module.as_bytes())
-            .expect("failed to write into module file");
+        write_atomic(&module_path, |file| file.write_all(module.as_bytes()))
+            .expect("failed to write module file");
     } else {
         let (module, type_defs) = module.generate_multiple(&opts, "rust_type.ts");
 
-        let mut module_file =
-            std::fs::File::create(&module_path).expect("failed to create module file");
-        module_file
-            .write_all(module.as_bytes())
-            .expect("failed to write into module file");
+        write_atomic(&module_path, |file| file.write_all(module.as_bytes()))
+            .expect("failed to write module file");
 
         let typedefs_path = out_path.join("rust_type.ts");
-        let mut typedefs_file =
-            std::fs::File::create(&typedefs_path).expect("failed to create typedefs file");
-        typedefs_file
-            .write_all(type_defs.as_bytes())
-            .expect("failed to write into typedefs file");
+        write_atomic(&typedefs_path, |file| file.write_all(type_defs.as_bytes()))
+            .expect("failed to write typedefs file");
         written.push(typedefs_path);
     }
 

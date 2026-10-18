@@ -19,3 +19,4 @@ clap.workspace = true
 inquire.workspace = true
 cargo_metadata.workspace = true
 object.workspace = true
+tempfile.workspace = true
