@@ -27,6 +27,7 @@ syn = { version = "3", features = [
 ] }
 dprint-plugin-typescript = { git = "https://github.com/are-we-dodo-yet/dprint-plugin-typescript", branch = "push-lmrnoqpvpyvm" }
 prettyplease = "0.3"
+heck = "0.5"
 
 clap = { version = "4.5", features = ["derive"] }
 inquire = "0.7.5"

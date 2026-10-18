@@ -1,6 +1,7 @@
 use crate::util::*;
 use crate::{FfiFunction, FfiType, RustType, TsModule};
 use dodo_bindgen_rust_ir::{ItemFn, Receiver};
+use heck::ToLowerCamelCase as _;
 use proc_macro2::TokenStream;
 use syn::Ident;
 
@@ -52,7 +53,7 @@ impl ItemFnExt for ItemFn {
         let (self_ty, assoc) = class.unzip();
         let method = TsMethod {
             non_blocking: self.non_blocking,
-            ident: format_ident!("{}", self.name),
+            ident: format_ident!("{}", self.name.to_lower_camel_case()),
             inputs,
             output,
             assoc,

@@ -11,7 +11,7 @@ const __dodo_lib = new URL(
 const { symbols } = Deno.dlopen(__dodo_lib, {
     __dodo_crate_test_fn: { parameters: ["u8"], result: "u8" },
 });
-export function test_fn(arg_0: number): number {
+export function testFn(arg_0: number): number {
     const out = symbols.__dodo_crate_test_fn(arg_0);
     return out! as number;
 }

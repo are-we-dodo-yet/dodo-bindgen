@@ -14,7 +14,7 @@ const { symbols } = Deno.dlopen(__dodo_lib, {
         result: "void",
     },
 });
-export function test_fn(
+export function testFn(
     arg_0: RustSlice<number>,
     arg_1: RustStr,
     arg_2: RustBox<CustomType>,

@@ -25,7 +25,7 @@ export class Encoder extends RustPrototype<Encoder> {
         const out = symbols.__dodo_crate_Encoder_len(this.borrowPtr());
         return out! as number;
     }
-    append_frame() {
+    appendFrame() {
         const ptr = this.borrowPtr();
         this.ptr = null;
         symbols.__dodo_crate_Encoder_append_frame(ptr);

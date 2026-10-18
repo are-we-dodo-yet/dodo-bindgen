@@ -8,26 +8,26 @@ import {
     scale,
     shout,
     sum,
-    test_2,
-    test_bool,
-    test_vec,
+    test2,
+    testBool,
+    testVec,
 } from "./lib/libdodo_bindgen_example.ts";
 
 Deno.test("test_bool", () => {
-    console.log("this will be true: ", test_bool(false));
+    console.log("this will be true: ", testBool(false));
 })
 
 
 Deno.test("test_string", () => {
-    const hello_string = test_2(RustString.from("Hello from Deno"));
+    const hello_string = test2(RustString.from("Hello from Deno"));
     console.log(hello_string.into());
 })
 
 Deno.test("moved value throws", () => {
     const custom = new CustomType();
-    using moved = custom.test_self();
+    using moved = custom.testSelf();
     console.log(moved.describe());
-    for (const use of [() => custom.test_self(), () => custom.test_ref_self(), () => custom.test_mut_self()]) {
+    for (const use of [() => custom.testSelf(), () => custom.testRefSelf(), () => custom.testMutSelf()]) {
         try {
             use();
         } catch (error) {
@@ -64,6 +64,6 @@ Deno.test("foreign class from user crate", () => {
     const bytes = new Bytes();
     bytes.push(1);
     bytes.push(2);
-    using echoed = test_vec(bytes);
+    using echoed = testVec(bytes);
     console.log("bytes:", echoed.len());
 })

@@ -49,18 +49,18 @@ dodo-bindgen
 
 This will automatically generate a TypeScript module in `<pkg_root>/lib/<your_module>`, along with another module `rust_type.ts` that contains TypeScript representations of Rust types.
 
-Finally, you can write your TypeScript code and import the functions with the same name/identity from the Rust code.
+Finally, you can write your TypeScript code and import the functions from the Rust code. Function and method names are converted to camelCase (`test_1` becomes `test1`), and a static `fn new() -> Self` becomes the class constructor.
 
 ```ts
 // hello_world.ts
-import { RustString, test_1, test_2 } from "./lib/libmy_mod.ts";
+import { RustString, test1, test2 } from "./lib/libmy_mod.ts";
 
-test_1();
+test1();
 
 Deno.test("test_string", () => {
     // create a `RustString` instance from a JavaScript string
     // by calling the `from()` static method
-    const hello_string = test_2(RustString.from("Hello from Deno"));
+    const hello_string = test2(RustString.from("Hello from Deno"));
 
     // turn the RustString into a JavaScript string
     // by calling its `into()` method

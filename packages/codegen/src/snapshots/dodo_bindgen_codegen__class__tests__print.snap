@@ -19,7 +19,7 @@ export class CustomType extends RustPrototype<CustomType> {
     [Symbol.dispose]() {
         if (this.ptr) symbols.__dodo_crate_CustomType_drop(this.take());
     }
-    test_fn() {
+    testFn() {
         symbols.__dodo_crate_CustomType_test_fn(this.borrowPtr());
     }
     get answer(): number {
