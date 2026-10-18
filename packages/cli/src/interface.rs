@@ -3,15 +3,6 @@ use std::path::PathBuf;
 use clap::Parser;
 use dodo_bindgen_codegen::CodegenOpts;
 
-// interactive mode if no subcommand was passed
-
-// parse-expand source file, autodetect modules, prompt for features with
-// auto-detected suggestions no parse-expand, prompt for features manually
-// no parse-expand, no prompt, include all features
-// no parse-expand, no prompt. no features
-
-// default behavior
-
 #[derive(Debug, Parser)]
 #[command(
     name = "deno-bindgen2",
@@ -48,10 +39,6 @@ pub struct Cli {
     /// multiple ffi libraries to use the same rust types
     #[arg(short = 'i', long)]
     pub inline: bool,
-
-    /// Set to false to disable guided mode
-    #[arg(short = 'I', long)]
-    interactive: bool,
 
     /// Disables generation/linking of utility modules
     #[arg(short = 'N', long)]
