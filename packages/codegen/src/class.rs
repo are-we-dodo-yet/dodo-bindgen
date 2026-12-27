@@ -1,49 +1,50 @@
 use std::collections::BTreeMap;
 
 use crate::TsMethod;
-use crate::util::*;
-use syn::Ident;
+use crate::util::Printer;
 
 #[derive(Clone, Debug, Default)]
 pub struct TsClass {
     pub methods: Vec<TsMethod>,
-    pub drop_symbol: Option<Ident>,
+    pub drop_symbol: Option<String>,
     pub snippets: Vec<String>,
 }
 
 #[derive(Clone, Debug, Default)]
 pub struct ClassDefs {
-    pub store: BTreeMap<Ident, TsClass>,
+    pub store: BTreeMap<String, TsClass>,
 }
 
 impl ClassDefs {
     pub fn print(&self) -> String {
-        let mut tokens = proc_macro2::TokenStream::new();
+        let mut printer = Printer::default();
 
         for (ident, class) in &self.store {
-            let dispose = class.drop_symbol.as_ref().map(|drop_symbol| {
-                quote! {
-                    [Symbol.dispose]() {
-                        __dodo_dispose(this, symbols.#drop_symbol);
-                    }
+            printer.separate();
+            printer.line(format!(
+                "export class {ident} extends RustPrototype<{ident}> {{"
+            ));
+            printer.indented(|printer| {
+                if let Some(drop_symbol) = &class.drop_symbol {
+                    printer.line("[Symbol.dispose]() {");
+                    printer.indented(|printer| {
+                        printer.line(format!("__dodo_dispose(this, symbols.{drop_symbol});"));
+                    });
+                    printer.line("}");
+                }
+                for method in &class.methods {
+                    printer.separate();
+                    method.print(printer);
+                }
+                for snippet in &class.snippets {
+                    printer.separate();
+                    printer.line(snippet.trim());
                 }
             });
-            let methods = class.methods.iter().map(TsMethod::print);
-            let snippets = class
-                .snippets
-                .iter()
-                .map(|snippet| raw(format!("\n{snippet}\n")));
-
-            tokens.extend(quote! {
-                export class #ident extends RustPrototype<#ident> {
-                    #dispose
-                    #(#methods)*
-                    #(#snippets)*
-                }
-            });
+            printer.line("}");
         }
 
-        tokens.to_string()
+        printer.finish()
     }
 }
 
@@ -60,7 +61,7 @@ mod tests {
     };
 
     fn generate(items: Vec<Item>) -> String {
-        crate::util::deno_fmt(TsModule::new(items, &opts()).generate_single(&opts()))
+        TsModule::new(items, &opts()).generate_single(&opts())
     }
 
     fn opts() -> CodegenOpts {
@@ -145,6 +146,22 @@ mod tests {
             output: Type::Void,
             output_abi: Abi::Void,
         })
+    }
+
+    #[test]
+    fn output_is_deterministic() {
+        let items: Vec<Item> = (0..16)
+            .flat_map(|i| {
+                let name = format!("Class{i}");
+                [
+                    class(&name, object(&name)),
+                    method(&name, "new", Receiver::Static, vec![], object(&name)),
+                ]
+            })
+            .collect();
+        let generate =
+            || TsModule::new(items.clone(), &opts()).generate_multiple(&opts(), "rust_type.ts");
+        assert_eq!(generate(), generate());
     }
 
     #[test]

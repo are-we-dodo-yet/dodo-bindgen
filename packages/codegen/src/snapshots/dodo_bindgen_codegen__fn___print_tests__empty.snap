@@ -3,16 +3,13 @@ source: packages/codegen/src/fn_.rs
 expression: "print(func(vec![], Type::Void, Abi::Void))"
 ---
 const __dodo_lib = new URL(
-  `./lib.${Deno.build.target}.${
-    ({ windows: "dll", darwin: "dylib" } as Record<string, string>)[
-      Deno.build.os
-    ] ?? "so"
-  }`,
-  import.meta.url,
+    `./lib.${Deno.build.target}.${({ windows: "dll", darwin: "dylib" } as Record<string, string>)[Deno.build.os] ?? "so"}`,
+    import.meta.url,
 );
 const { symbols } = Deno.dlopen(__dodo_lib, {
-  __dodo_crate_test_fn: { parameters: [], result: "void" },
+    __dodo_crate_test_fn: { parameters: [], result: "void" },
 });
+
 export function testFn() {
-  symbols.__dodo_crate_test_fn();
+    symbols.__dodo_crate_test_fn();
 }

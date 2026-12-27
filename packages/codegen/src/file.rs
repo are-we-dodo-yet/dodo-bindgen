@@ -1,10 +1,8 @@
 use std::collections::{BTreeSet, HashMap, HashSet};
 
 use crate::ffi::FfiSymbol;
-use crate::util::*;
 use crate::{ClassDefs, FfiFunction, FfiLib, FfiType, FunctionDefs, RustTypeDefs, UserDefinedDefs};
 use dodo_bindgen_rust_ir::{Item, ItemClass, ItemFn, ItemHelper, ItemMethod, ItemTs, Type};
-use syn::Ident;
 
 use super::fn_::ItemFnExt as _;
 
@@ -25,7 +23,7 @@ pub struct TsModule {
     pub user_defs: UserDefinedDefs,
     pub functions: FunctionDefs,
     pub class_defs: ClassDefs,
-    pub class_types: HashMap<Type, Ident>,
+    pub class_types: HashMap<Type, String>,
     pub used_helpers: BTreeSet<String>,
     pub uses_pin: bool,
     pub runtime: String,
@@ -35,6 +33,20 @@ pub struct TsModule {
 const PIN_HELPERS: &str = r#"
 const __dodo_pinned = new Set<unknown[]>();
 "#;
+
+const MODULE_HEADER: &str = "// deno-fmt-ignore-file\n// deno-lint-ignore-file ban-unused-ignore no-unused-vars verbatim-module-syntax";
+const TYPE_DEFS_HEADER: &str =
+    "// deno-fmt-ignore-file\n// deno-lint-ignore-file ban-unused-ignore no-unused-vars";
+const INLINE_HEADER: &str = TYPE_DEFS_HEADER;
+
+fn join_sections(sections: &[&str]) -> String {
+    let sections: Vec<&str> = sections
+        .iter()
+        .map(|section| section.trim_matches('\n'))
+        .filter(|section| !section.is_empty())
+        .collect();
+    sections.join("\n\n") + "\n"
+}
 
 // TODO: use buffer where possible to handle large projects
 
@@ -147,16 +159,14 @@ impl TsModule {
             ..
         } in classes.into_iter().filter(|class| is_kept(&class.name))
         {
-            let class = format_ident!("{}", name);
-            let drop_symbol = format_ident!("{}", drop_symbol);
             self.ffi_lib.interface.push_fn(FfiFunction {
                 ident: drop_symbol.clone(),
                 inputs: vec![FfiType::Pointer],
                 output: FfiType::Void,
                 non_blocking: false,
             });
-            self.class_types.insert(ty, class.clone());
-            self.class_defs.store.entry(class).or_default().drop_symbol = Some(drop_symbol);
+            self.class_types.insert(ty, name.clone());
+            self.class_defs.store.entry(name).or_default().drop_symbol = Some(drop_symbol);
         }
 
         for item_fn in fns {
@@ -170,7 +180,6 @@ impl TsModule {
             func,
         } in methods.into_iter().filter(|method| is_kept(&method.class))
         {
-            let class = format_ident!("{}", class);
             let method = func.unwrap(self, Some((class.clone(), receiver)));
             self.class_defs
                 .store
@@ -186,7 +195,7 @@ impl TsModule {
         {
             self.class_defs
                 .store
-                .entry(format_ident!("{}", class))
+                .entry(class)
                 .or_default()
                 .snippets
                 .push(code);
@@ -209,14 +218,13 @@ impl TsModule {
                 continue;
             }
             for symbol in symbols {
-                let ident = format_ident!("{}", symbol.name);
                 let exists = self.ffi_lib.interface.symbols.iter().any(|existing| {
                     let FfiSymbol::Function(existing) = existing;
-                    existing.ident == ident
+                    existing.ident == symbol.name
                 });
                 if !exists {
                     self.ffi_lib.interface.push_fn(FfiFunction {
-                        ident,
+                        ident: symbol.name,
                         inputs: symbol.inputs.into_iter().map(FfiType::from).collect(),
                         output: FfiType::from(symbol.output),
                         non_blocking: false,
@@ -259,21 +267,20 @@ impl TsModule {
             ..
         } = self;
 
-        let ffi_lib = ffi_lib.to_token_stream().to_string();
-        let user_defs = user_defs.to_token_stream().to_string();
-        let functions = functions.to_token_stream().to_string();
+        let ffi_lib = ffi_lib.print();
+        let user_defs = user_defs.print();
+        let functions = functions.print();
         let class_defs = class_defs.print();
 
-        expand_raw(format!(
-            "// deno-lint-ignore-file\n
-            {ffi_lib}
-            {type_defs}
-            {helpers}
-            {user_defs}
-            {class_defs}
-            {functions}
-            "
-        ))
+        join_sections(&[
+            INLINE_HEADER,
+            &ffi_lib,
+            &type_defs,
+            &helpers,
+            &user_defs,
+            &class_defs,
+            &functions,
+        ])
     }
 
     /// Generate multiple typescript modules with rust type definitions on a
@@ -291,25 +298,23 @@ impl TsModule {
         } = self;
         ffi_lib.export = true;
 
-        let mut type_defs_builder = String::from("// deno-lint-ignore-file\n");
-        type_defs_builder.push_str(&runtime);
-        let (type_defs, imports) = type_defs.print_separate(type_defs_builder, type_defs_name);
+        let (exports, imports) = type_defs.print_separate(type_defs_name);
 
-        let ffi_lib = ffi_lib.to_token_stream().to_string();
-        let user_defs = user_defs.to_token_stream().to_string();
-        let functions = functions.to_token_stream().to_string();
+        let ffi_lib = ffi_lib.print();
+        let user_defs = user_defs.print();
+        let functions = functions.print();
         let class_defs = class_defs.print();
 
-        let module = expand_raw(format!(
-            "
-            {imports}
-            {ffi_lib}
-            {helpers}
-            {user_defs}
-            {class_defs}
-            {functions}
-            "
-        ));
+        let module = join_sections(&[
+            MODULE_HEADER,
+            &imports,
+            &ffi_lib,
+            &helpers,
+            &user_defs,
+            &class_defs,
+            &functions,
+        ]);
+        let type_defs = join_sections(&[TYPE_DEFS_HEADER, &runtime, &exports]);
 
         (module, type_defs)
     }

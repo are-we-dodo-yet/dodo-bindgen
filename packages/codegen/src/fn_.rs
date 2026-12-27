@@ -1,9 +1,7 @@
-use crate::util::*;
+use crate::util::Printer;
 use crate::{FfiFunction, FfiType, RustType, TsModule};
 use dodo_bindgen_rust_ir::{ItemFn, Receiver};
 use heck::ToLowerCamelCase as _;
-use proc_macro2::TokenStream;
-use syn::Ident;
 
 use super::ty::TypeExt as _;
 
@@ -15,12 +13,12 @@ pub struct FunctionDefs {
 #[derive(Clone, Debug)]
 pub struct TsMethod {
     pub non_blocking: bool,
-    pub ident: Ident,
+    pub ident: String,
     pub inputs: Vec<RustType>,
     pub output: RustType,
     pub assoc: Option<Receiver>,
-    pub ffi_ident: Ident,
-    pub self_ty: Option<Ident>,
+    pub ffi_ident: String,
+    pub self_ty: Option<String>,
 }
 
 /* -------------------------------------------------------------------------- */
@@ -28,11 +26,11 @@ pub struct TsMethod {
 // MARK: transform
 
 pub trait ItemFnExt {
-    fn unwrap(self, module: &mut TsModule, class: Option<(Ident, Receiver)>) -> TsMethod;
+    fn unwrap(self, module: &mut TsModule, class: Option<(String, Receiver)>) -> TsMethod;
 }
 
 impl ItemFnExt for ItemFn {
-    fn unwrap(self, module: &mut TsModule, class: Option<(Ident, Receiver)>) -> TsMethod {
+    fn unwrap(self, module: &mut TsModule, class: Option<(String, Receiver)>) -> TsMethod {
         let mut ffi_inputs = Vec::new();
         let mut inputs = Vec::new();
         for arg in self.inputs {
@@ -41,7 +39,7 @@ impl ItemFnExt for ItemFn {
         }
 
         let output = self.output.unwrap(module);
-        let ffi_ident = format_ident!("{}", self.symbol);
+        let ffi_ident = self.symbol;
 
         module.ffi_lib.interface.push_fn(FfiFunction {
             ident: ffi_ident.clone(),
@@ -53,7 +51,7 @@ impl ItemFnExt for ItemFn {
         let (self_ty, assoc) = class.unzip();
         let method = TsMethod {
             non_blocking: self.non_blocking,
-            ident: format_ident!("{}", self.name.to_lower_camel_case()),
+            ident: self.name.to_lower_camel_case(),
             inputs,
             output,
             assoc,
@@ -75,9 +73,9 @@ impl FunctionDefs {
 
 // MARK: print
 
-fn return_stmt(output: &RustType) -> TokenStream {
-    match output {
-        RustType::Void => TokenStream::new(),
+fn return_stmt(output: &RustType) -> Option<String> {
+    Some(match output {
+        RustType::Void => return None,
         RustType::Numeric(_)
         | RustType::Boolean
         | RustType::FnPtr(_)
@@ -85,22 +83,15 @@ fn return_stmt(output: &RustType) -> TokenStream {
         | RustType::PtrMut(_)
         | RustType::Ref(_)
         | RustType::RefMut(_)
-        | RustType::Unsupported => quote! {
-            return out! as #output;
-        },
+        | RustType::Unsupported => format!("return out! as {output};"),
         RustType::Custom { from_rust, .. } => {
-            let value = raw(from_rust.replace("{}", "out"));
-            quote! {
-                return #value;
-            }
+            format!("return {};", from_rust.replace("{}", "out"))
         },
-        RustType::UserDefined(ident) => quote! {
-            return Reflect.construct(RustPrototype, [out!], #ident) as #ident;
+        RustType::UserDefined(ident) => {
+            format!("return Reflect.construct(RustPrototype, [out!], {ident}) as {ident};")
         },
-        rest => quote! {
-            return new #rest(out!) as #output;
-        },
-    }
+        rest => format!("return new {rest}(out!) as {output};"),
+    })
 }
 
 impl TsMethod {
@@ -122,7 +113,7 @@ impl TsMethod {
                 .is_some_and(|class| self.output == RustType::UserDefined(class.clone()))
     }
 
-    pub fn print(&self) -> TokenStream {
+    pub fn print(&self, printer: &mut Printer) {
         let TsMethod {
             ident,
             inputs,
@@ -139,48 +130,40 @@ impl TsMethod {
             Some(Receiver::Static) | None => &inputs[..],
         };
 
-        let borrow = |sync: TokenStream, async_: TokenStream| {
-            if *non_blocking {
-                quote! { using borrow = await #async_(this); }
-            } else {
-                quote! { using borrow = #sync(this); }
-            }
-        };
-        let mut static_ = TokenStream::new();
         let mut pre = Vec::new();
         let mut call_args = Vec::new();
+        let borrow = |helper: &str| {
+            if *non_blocking {
+                format!("using borrow = await {helper}_async(this);")
+            } else {
+                format!("using borrow = {helper}(this);")
+            }
+        };
         match assoc {
-            Some(Receiver::Static) => static_ = quote! { static },
             Some(Receiver::Ref) => {
-                pre.push(borrow(
-                    quote! { __dodo_borrow },
-                    quote! { __dodo_borrow_async },
-                ));
-                call_args.push(quote! { borrow.ptr });
+                pre.push(borrow("__dodo_borrow"));
+                call_args.push("borrow.ptr".to_string());
             },
             Some(Receiver::RefMut) => {
-                pre.push(borrow(
-                    quote! { __dodo_borrow_mut },
-                    quote! { __dodo_borrow_mut_async },
-                ));
-                call_args.push(quote! { borrow.ptr });
+                pre.push(borrow("__dodo_borrow_mut"));
+                call_args.push("borrow.ptr".to_string());
             },
             Some(Receiver::Owned) => {
                 pre.push(if *non_blocking {
-                    quote! { const ptr = await __dodo_take_async(this); }
+                    "const ptr = await __dodo_take_async(this);".to_string()
                 } else {
-                    quote! { const ptr = this.take(); }
+                    "const ptr = this.take();".to_string()
                 });
-                call_args.push(quote! { ptr });
+                call_args.push("ptr".to_string());
             },
-            None => (),
+            Some(Receiver::Static) | None => (),
         }
 
         let mut fn_args = Vec::new();
         let mut pinned = Vec::new();
         for (i, input) in explicit.iter().enumerate() {
-            let arg = format_ident!("arg_{i}");
-            fn_args.push(quote! { #arg: #input });
+            let arg = format!("arg_{i}");
+            fn_args.push(format!("{arg}: {input}"));
 
             let value = match input {
                 RustType::Numeric(_)
@@ -190,88 +173,87 @@ impl TsMethod {
                 | RustType::PtrMut(_)
                 | RustType::Ref(_)
                 | RustType::RefMut(_)
-                | RustType::Unsupported => quote! { #arg },
-                RustType::Custom { to_rust, .. } => {
-                    raw(to_rust.replace("{}", &arg.to_string())).to_token_stream()
-                },
-                _ => quote! { #arg.take() },
+                | RustType::Unsupported => arg.clone(),
+                RustType::Custom { to_rust, .. } => to_rust.replace("{}", &arg),
+                _ => format!("{arg}.take()"),
             };
 
             if *non_blocking && matches!(input, RustType::Custom { .. }) {
-                let temp = format_ident!("pin_{i}");
-                pre.push(quote! { const #temp = #value; });
-                pinned.push(quote! { #temp });
-                pinned.push(quote! { #arg });
-                call_args.push(quote! { #temp });
+                let temp = format!("pin_{i}");
+                pre.push(format!("const {temp} = {value};"));
+                pinned.push(temp.clone());
+                pinned.push(arg);
+                call_args.push(temp);
             } else {
                 call_args.push(value);
             }
         }
 
-        let (async_, await_) = if *non_blocking {
-            (quote! { async }, quote! { await })
-        } else {
-            (TokenStream::new(), TokenStream::new())
+        if self.is_constructor() {
+            printer.list("constructor(", &fn_args, ") {");
+            printer.indented(|printer| {
+                printer.list(&format!("super(symbols.{ffi_ident}("), &call_args, "));");
+            });
+            printer.line("}");
+            return;
+        }
+
+        let async_ = if *non_blocking { "async " } else { "" };
+        let head = match (self_ty, assoc) {
+            (Some(_), Some(Receiver::Static)) => format!("static {async_}{ident}("),
+            (Some(_), _) => format!("{async_}{ident}("),
+            (None, _) => format!("export {async_}function {ident}("),
         };
         let fn_output = match (output, non_blocking) {
-            (RustType::Void, false) => TokenStream::new(),
-            (rest, true) => quote! { : Promise<#rest> },
-            (rest, false) => quote! { : #rest },
+            (RustType::Void, false) => String::new(),
+            (rest, true) => format!(": Promise<{rest}>"),
+            (rest, false) => format!(": {rest}"),
         };
-
-        let call = quote! { #await_ symbols.#ffi_ident(#(#call_args),*) };
-        if self.is_constructor() {
-            return quote! {
-                constructor(#(#fn_args),*) {
-                    super(#call);
-                }
-            };
-        }
-        let call = match output {
-            RustType::Void => quote! { #call; },
-            _ => quote! { const out = #call; },
+        let await_ = if *non_blocking { "await " } else { "" };
+        let out = match output {
+            RustType::Void => "",
+            _ => "const out = ",
         };
-        let ret = return_stmt(output);
-
-        let body = if pinned.is_empty() {
-            quote! {
-                #(#pre)*
-                #call
-                #ret
-            }
-        } else {
-            quote! {
-                #(#pre)*
-                const pinned = [#(#pinned),*];
-                __dodo_pinned.add(pinned);
-                try {
-                    #call
-                    #ret
-                } finally {
-                    __dodo_pinned.delete(pinned);
-                }
+        let call = |printer: &mut Printer| {
+            printer.list(
+                &format!("{out}{await_}symbols.{ffi_ident}("),
+                &call_args,
+                ");",
+            );
+            if let Some(ret) = return_stmt(output) {
+                printer.line(ret);
             }
         };
 
-        let head = if self_ty.is_some() {
-            quote! { #static_ #async_ #ident }
-        } else {
-            quote! { export #async_ function #ident }
-        };
-
-        quote! {
-            #head(#(#fn_args),*) #fn_output {
-                #body
+        printer.list(&head, &fn_args, &format!("){fn_output} {{"));
+        printer.indented(|printer| {
+            for stmt in &pre {
+                printer.line(stmt);
             }
-        }
+            if pinned.is_empty() {
+                call(printer);
+                return;
+            }
+            printer.list("const pinned = [", &pinned, "];");
+            printer.line("__dodo_pinned.add(pinned);");
+            printer.line("try {");
+            printer.indented(call);
+            printer.line("} finally {");
+            printer.indented(|printer| printer.line("__dodo_pinned.delete(pinned);"));
+            printer.line("}");
+        });
+        printer.line("}");
     }
 }
 
-impl ToTokens for FunctionDefs {
-    fn to_tokens(&self, tokens: &mut TokenStream) {
+impl FunctionDefs {
+    pub fn print(&self) -> String {
+        let mut printer = Printer::default();
         for method in &self.functions {
-            tokens.extend(method.print());
+            printer.separate();
+            method.print(&mut printer);
         }
+        printer.finish()
     }
 }
 
@@ -310,11 +292,7 @@ mod print_tests {
         module.ffi_lib.lib_name = "lib".to_string();
         let method = item.unwrap(&mut module, None);
         module.functions.push(method);
-        deno_fmt(format!(
-            "{}\n{}",
-            module.ffi_lib.to_token_stream(),
-            module.functions.to_token_stream()
-        ))
+        format!("{}\n{}", module.ffi_lib.print(), module.functions.print())
     }
 
     #[test]
@@ -398,6 +376,6 @@ mod print_tests {
         let method = item.unwrap(&mut module, None);
         assert!(module.uses_pin);
         module.functions.push(method);
-        insta::assert_snapshot!(deno_fmt(module.functions.to_token_stream().to_string()));
+        insta::assert_snapshot!(module.functions.print());
     }
 }

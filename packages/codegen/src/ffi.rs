@@ -1,7 +1,6 @@
-use proc_macro2::TokenStream;
-use syn::Ident;
+use std::fmt;
 
-use crate::util::*;
+use crate::util::Printer;
 
 /* -------------------------------------------------------------------------- */
 
@@ -33,7 +32,7 @@ pub enum FfiType {
 // https://docs.deno.com/api/deno/~/Deno.ForeignFunction
 #[derive(Clone, Debug, PartialEq)]
 pub struct FfiFunction {
-    pub ident: Ident,
+    pub ident: String,
     pub inputs: Vec<FfiType>,
     pub output: FfiType,
     pub non_blocking: bool, /* [!ISSUE] how to prevent data races and enforce integrity
@@ -80,32 +79,32 @@ impl FfiLib {
 // MARK: print
 
 #[rustfmt::skip]
-impl ToTokens for FfiType {
-    fn to_tokens(&self, tokens: &mut TokenStream) {
-        tokens.extend(match self {
-            FfiType::U8        => quote! { "u8" },
-            FfiType::U16       => quote! { "u16" },
-            FfiType::U32       => quote! { "u32" },
-            FfiType::U64       => quote! { "u64" },
-            FfiType::Usize     => quote! { "usize" },
-            FfiType::I8        => quote! { "i8" },
-            FfiType::I16       => quote! { "i16" },
-            FfiType::I32       => quote! { "i32" },
-            FfiType::I64       => quote! { "i64" },
-            FfiType::Isize     => quote! { "isize" },
-            FfiType::F32       => quote! { "f32" },
-            FfiType::F64       => quote! { "f64" },
-            FfiType::Void      => quote! { "void" },
-            FfiType::Bool      => quote! { "bool" },
-            FfiType::Pointer   => quote! { "pointer" },
-            FfiType::Buffer    => quote! { "buffer" },
-            FfiType::FnPointer => quote! { "function" },
-        });
+impl fmt::Display for FfiType {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            FfiType::U8        => "u8",
+            FfiType::U16       => "u16",
+            FfiType::U32       => "u32",
+            FfiType::U64       => "u64",
+            FfiType::Usize     => "usize",
+            FfiType::I8        => "i8",
+            FfiType::I16       => "i16",
+            FfiType::I32       => "i32",
+            FfiType::I64       => "i64",
+            FfiType::Isize     => "isize",
+            FfiType::F32       => "f32",
+            FfiType::F64       => "f64",
+            FfiType::Void      => "void",
+            FfiType::Bool      => "bool",
+            FfiType::Pointer   => "pointer",
+            FfiType::Buffer    => "buffer",
+            FfiType::FnPointer => "function",
+        })
     }
 }
 
-impl ToTokens for FfiFunction {
-    fn to_tokens(&self, tokens: &mut TokenStream) {
+impl FfiFunction {
+    fn print(&self, printer: &mut Printer) {
         let FfiFunction {
             ident,
             inputs,
@@ -113,53 +112,33 @@ impl ToTokens for FfiFunction {
             non_blocking,
         } = self;
 
-        let inputs: Vec<&FfiType> = inputs
+        let inputs: Vec<String> = inputs
             .iter()
-            .filter(|ffi_type| {
-                if **ffi_type == FfiType::Void {
-                    false
-                } else {
-                    true
-                }
-            })
+            .filter(|ffi_type| **ffi_type != FfiType::Void)
+            .map(|ffi_type| format!("\"{ffi_type}\""))
             .collect();
 
-        let inputs = quote! { #(#inputs),* };
-        let non_blocking = if *non_blocking {
-            quote! { nonblocking: true }
-        } else {
-            TokenStream::new()
-        };
-
-        tokens.extend(quote! {
-            #ident: {
-                parameters: [#inputs],
-                result: #output,
-                #non_blocking
-            }
-        });
+        let mut fields = vec![
+            format!("parameters: [{}]", inputs.join(", ")),
+            format!("result: \"{output}\""),
+        ];
+        if *non_blocking {
+            fields.push("nonblocking: true".to_string());
+        }
+        printer.list(&format!("{ident}: {{"), &fields, "},");
     }
 }
 
-impl ToTokens for FfiSymbol {
-    fn to_tokens(&self, tokens: &mut TokenStream) {
-        tokens.extend(match self {
-            FfiSymbol::Function(ffi_function) => ffi_function.to_token_stream(),
-        });
+impl FfiSymbol {
+    fn print(&self, printer: &mut Printer) {
+        match self {
+            FfiSymbol::Function(ffi_function) => ffi_function.print(printer),
+        }
     }
 }
 
-impl ToTokens for FfiInterface {
-    fn to_tokens(&self, tokens: &mut TokenStream) {
-        let symbols = &self.symbols;
-        tokens.extend(quote! {
-            { #(#symbols),* }
-        });
-    }
-}
-
-impl<'a> ToTokens for FfiLib {
-    fn to_tokens(&self, tokens: &mut TokenStream) {
+impl FfiLib {
+    pub fn print(&self) -> String {
         let FfiLib {
             interface,
             lib_name,
@@ -167,38 +146,48 @@ impl<'a> ToTokens for FfiLib {
             export,
         } = self;
 
-        let export = if *export {
-            quote! { export }
-        } else {
-            TokenStream::new()
-        };
-
         let file_name = FfiLib::file_name(
             lib_name,
             "${Deno.build.target}",
             "${({ windows: \"dll\", darwin: \"dylib\" } as Record<string, string>)[Deno.build.os] ?? \"so\"}",
         );
-        let lib_path = raw(format!(
-            "const __dodo_lib = new URL(`./{file_name}`, import.meta.url);"
-        ));
 
-        tokens.extend(if *lazy {
-            // [!TODO] refactor to a class?
-            quote! {
-                #lib_path
-                let symbols: any;
-                export function load(path: string | URL = __dodo_lib) {
-                    const { dlopen } = Deno;
-                    const { symbols: symbols_ } = dlopen(path, #interface);
-                    symbols = symbols_;
-                };
-            }
-        } else {
-            quote! {
-                #lib_path
-                #export const { symbols } = Deno.dlopen(__dodo_lib, #interface);
-            }
+        let mut printer = Printer::default();
+        printer.line("const __dodo_lib = new URL(");
+        printer.indented(|printer| {
+            printer.line(format!("`./{file_name}`,"));
+            printer.line("import.meta.url,");
         });
+        printer.line(");");
+
+        let symbols = |printer: &mut Printer| {
+            for symbol in &interface.symbols {
+                symbol.print(printer);
+            }
+        };
+        if *lazy {
+            // [!TODO] refactor to a class?
+            printer.line("// deno-lint-ignore no-explicit-any");
+            printer.line("let symbols: any;");
+            printer.separate();
+            printer.line("export function load(path: string | URL = __dodo_lib) {");
+            printer.indented(|printer| {
+                printer.line("const { dlopen } = Deno;");
+                printer.line("const { symbols: symbols_ } = dlopen(path, {");
+                printer.indented(symbols);
+                printer.line("});");
+                printer.line("symbols = symbols_;");
+            });
+            printer.line("}");
+        } else {
+            let export = if *export { "export " } else { "" };
+            printer.line(format!(
+                "{export}const {{ symbols }} = Deno.dlopen(__dodo_lib, {{"
+            ));
+            printer.indented(symbols);
+            printer.line("});");
+        }
+        printer.finish()
     }
 }
 
@@ -218,20 +207,20 @@ mod tests {
             ..FfiLib::default()
         };
         ffi_lib.interface.push_fn(FfiFunction {
-            ident: format_ident!("some_symbol"),
+            ident: "some_symbol".to_string(),
             inputs: vec![FfiType::Pointer, FfiType::U8],
             output: FfiType::Void,
             non_blocking: false,
         });
         ffi_lib.interface.push_fn(FfiFunction {
-            ident: format_ident!("slow_symbol"),
+            ident: "slow_symbol".to_string(),
             inputs: vec![FfiType::Buffer],
             output: FfiType::U64,
             non_blocking: true,
         });
-        let eager = ffi_lib.to_token_stream().to_string();
+        let eager = ffi_lib.print();
         ffi_lib.lazy = true;
-        let lazy = ffi_lib.to_token_stream().to_string();
-        insta::assert_snapshot!(crate::util::deno_fmt(format!("{eager}\n{lazy}")));
+        let lazy = ffi_lib.print();
+        insta::assert_snapshot!(format!("{eager}\n{lazy}"));
     }
 }

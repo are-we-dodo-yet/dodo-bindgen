@@ -1,10 +1,9 @@
 use std::collections::BTreeSet;
+use std::fmt;
 
-use crate::util::*;
+use crate::util::Printer;
 use crate::{ClassDefs, FfiType, TsModule};
 use dodo_bindgen_rust_ir::{Abi, Type, TypeNumeric};
-use proc_macro2::TokenStream;
-use syn::Ident;
 
 /* -------------------------------------------------------------------------- */
 
@@ -41,7 +40,7 @@ pub enum RustType {
     Slice(Box<RustType>),
     Vec(Box<RustType>),
     Tuple(Vec<RustType>),
-    UserDefined(Ident),
+    UserDefined(String),
     Unsupported, // generic deno pointer object
     Custom {
         ts_type: String,
@@ -146,9 +145,8 @@ impl TypeExt for Type {
                 RustType::Tuple(elems.into_iter().map(|elem| elem.unwrap(module)).collect())
             },
             Type::Object { name, .. } => {
-                let ident = format_ident!("{}", name);
-                module.user_defs.insert(ident.clone());
-                RustType::UserDefined(ident)
+                module.user_defs.insert(name.clone());
+                RustType::UserDefined(name)
             },
             Type::Custom {
                 ts_type,
@@ -241,52 +239,48 @@ mod transform_tests {
 
 // MARK: print
 
-impl ToTokens for RustTypeNumeric {
-    fn to_tokens(&self, tokens: &mut TokenStream) {
-        tokens.extend(match self {
+impl fmt::Display for RustTypeNumeric {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
             RustTypeNumeric::U64
             | RustTypeNumeric::I64
             | RustTypeNumeric::Usize
-            | RustTypeNumeric::Isize => quote! { bigint },
-            _ => quote! { number },
-        });
+            | RustTypeNumeric::Isize => "bigint",
+            _ => "number",
+        })
     }
 }
 
-#[rustfmt::skip]
-impl ToTokens for RustType {
-    fn to_tokens(&self, tokens: &mut TokenStream) {
-        fn get_str_or_slice(elem: &Box<RustType>, fallback: TokenStream) -> TokenStream {
-            match &**elem {
-                RustType::Str => quote! { RustStr },
-                RustType::Slice(elem) => quote! { RustSlice<#elem> },
-                _ => fallback,
+impl fmt::Display for RustType {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        fn pointer(f: &mut fmt::Formatter<'_>, name: &str, elem: &RustType) -> fmt::Result {
+            match elem {
+                RustType::Str | RustType::Slice(_) => write!(f, "{elem}"),
+                _ => write!(f, "{name}<{elem}>"),
             }
         }
 
-        tokens.extend(match self {
-            RustType::Void => quote! { void },
-            RustType::Numeric(ts_type_numeric) => ts_type_numeric.to_token_stream(),
-            RustType::Boolean => quote! { boolean },
-            RustType::FnPtr(sig) => quote! { RustFnPtr<#sig> },
-            RustType::Ptr(elem) =>
-            get_str_or_slice(elem, quote! { RustPtr<#elem> }),
-            RustType::PtrMut(elem) =>
-            get_str_or_slice(elem, quote! { RustPtrMut<#elem> }),
-            RustType::Ref(elem) =>
-            get_str_or_slice(elem, quote! { RustRef<#elem> }),
-            RustType::RefMut(elem) =>
-            get_str_or_slice(elem, quote! { RustRefMut<#elem> }),
-            RustType::Box(elem) =>
-            get_str_or_slice(elem, quote! { RustBox<#elem> }),
-            RustType::Str => quote! { RustStr },
-            RustType::Slice(elem) => quote! { RustSlice<#elem> },
-            RustType::Vec(elem) => quote! { RustVec<#elem> },
-            RustType::Tuple(elem) => quote! { RustTuple<[#(#elem),*]> },
-            RustType::UserDefined(ident) => quote! { #ident },
-            RustType::Unsupported => quote! { RustUnsupportedType },
-            RustType::Custom { ts_type, .. } => raw(ts_type.as_str()).to_token_stream(),
-        });
+        match self {
+            RustType::Void => f.write_str("void"),
+            RustType::Numeric(ts_type_numeric) => write!(f, "{ts_type_numeric}"),
+            RustType::Boolean => f.write_str("boolean"),
+            RustType::FnPtr(sig) => write!(f, "RustFnPtr<{sig:?}>"),
+            RustType::Ptr(elem) => pointer(f, "RustPtr", elem),
+            RustType::PtrMut(elem) => pointer(f, "RustPtrMut", elem),
+            RustType::Ref(elem) => pointer(f, "RustRef", elem),
+            RustType::RefMut(elem) => pointer(f, "RustRefMut", elem),
+            RustType::Box(elem) => pointer(f, "RustBox", elem),
+            RustType::Str => f.write_str("RustStr"),
+            RustType::Slice(elem) => write!(f, "RustSlice<{elem}>"),
+            RustType::Vec(elem) => write!(f, "RustVec<{elem}>"),
+            RustType::Tuple(elems) => {
+                let elems: Vec<String> = elems.iter().map(RustType::to_string).collect();
+                write!(f, "RustTuple<[{}]>", elems.join(", "))
+            },
+            RustType::UserDefined(ident) => f.write_str(ident),
+            RustType::Unsupported => f.write_str("RustUnsupportedType"),
+            RustType::Custom { ts_type, .. } => f.write_str(ts_type),
+        }
     }
 }
 
@@ -298,11 +292,11 @@ impl ToTokens for RustType {
 /// included in the list of declared structs
 #[derive(Clone, Debug, Default)]
 pub struct UserDefinedDefs {
-    store: BTreeSet<Ident>,
+    store: BTreeSet<String>,
 }
 
 impl UserDefinedDefs {
-    fn insert(&mut self, ident: Ident) {
+    fn insert(&mut self, ident: String) {
         self.store.insert(ident);
     }
 
@@ -317,20 +311,15 @@ impl UserDefinedDefs {
     }
 }
 
-impl ToTokens for UserDefinedDefs {
-    fn to_tokens(&self, tokens: &mut TokenStream) {
-        tokens.extend(
-            self.store
-                .iter()
-                .map(|ident| {
-                    quote! {
-
-                        export class #ident extends RustPrototype<#ident> {}
-
-                    }
-                })
-                .collect::<TokenStream>(),
-        );
+impl UserDefinedDefs {
+    pub fn print(&self) -> String {
+        let mut printer = Printer::default();
+        for ident in &self.store {
+            printer.line(format!(
+                "export class {ident} extends RustPrototype<{ident}> {{}}"
+            ));
+        }
+        printer.finish()
     }
 }
 
@@ -355,21 +344,21 @@ enum RustTypeList {
     // UserDefined,
 }
 
-impl ToTokens for RustTypeList {
-    fn to_tokens(&self, tokens: &mut TokenStream) {
-        tokens.extend(match self {
-            RustTypeList::FnPtr => quote! { RustFnPtr },
-            RustTypeList::Ptr => quote! { RustPtr },
-            RustTypeList::PtrMut => quote! { RustPtrMut },
-            RustTypeList::Ref => quote! { RustRef },
-            RustTypeList::RefMut => quote! { RustRefMut },
-            RustTypeList::Box => quote! { RustBox },
-            RustTypeList::Str => quote! { RustStr },
-            RustTypeList::Slice => quote! { RustSlice },
-            RustTypeList::Vec => quote! { RustVec },
-            RustTypeList::Tuple => quote! { RustTuple },
-            RustTypeList::Unsupported => quote! { RustUnsupportedType },
-        });
+impl fmt::Display for RustTypeList {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            RustTypeList::FnPtr => "RustFnPtr",
+            RustTypeList::Ptr => "RustPtr",
+            RustTypeList::PtrMut => "RustPtrMut",
+            RustTypeList::Ref => "RustRef",
+            RustTypeList::RefMut => "RustRefMut",
+            RustTypeList::Box => "RustBox",
+            RustTypeList::Str => "RustStr",
+            RustTypeList::Slice => "RustSlice",
+            RustTypeList::Vec => "RustVec",
+            RustTypeList::Tuple => "RustTuple",
+            RustTypeList::Unsupported => "RustUnsupportedType",
+        })
     }
 }
 
@@ -393,20 +382,16 @@ impl RustTypeDefs {
 
 impl RustTypeDefs {
     /// Print rust types as a new file, along with an import statement
-    pub fn print_separate(
-        &self,
-        mut type_defs: String, // contents of type_defs module output
-        type_defs_name: &str,
-    ) -> (String, String) {
+    pub fn print_separate(&self, type_defs_name: &str) -> (String, String) {
         let mut type_imports = Vec::new();
         let mut class_imports = vec![
-            quote! { RustPrototype },
-            quote! { __dodo_borrow },
-            quote! { __dodo_borrow_mut },
-            quote! { __dodo_borrow_async },
-            quote! { __dodo_borrow_mut_async },
-            quote! { __dodo_take_async },
-            quote! { __dodo_dispose },
+            "RustPrototype".to_string(),
+            "__dodo_borrow".to_string(),
+            "__dodo_borrow_mut".to_string(),
+            "__dodo_borrow_async".to_string(),
+            "__dodo_borrow_mut_async".to_string(),
+            "__dodo_take_async".to_string(),
+            "__dodo_dispose".to_string(),
         ];
 
         for ty in &self.store {
@@ -415,32 +400,28 @@ impl RustTypeDefs {
                 | RustTypeList::Str
                 | RustTypeList::Slice
                 | RustTypeList::Vec
-                | RustTypeList::Tuple => class_imports.push(ty.to_token_stream()),
-                rest => type_imports.push(rest.to_token_stream()),
+                | RustTypeList::Tuple => class_imports.push(ty.to_string()),
+                rest => type_imports.push(rest.to_string()),
             };
         }
 
-        type_defs.push('\n');
-        type_defs.push_str(
-            &quote! {
-                export type { #(#type_imports),* };
-                export { #(#class_imports),* };
-            }
-            .to_string(),
+        let mut exports = Printer::default();
+        let mut imports = Printer::default();
+        if !type_imports.is_empty() {
+            exports.list("export type {", &type_imports, "};");
+            imports.list(
+                "import type {",
+                &type_imports,
+                &format!("}} from \"./{type_defs_name}\";"),
+            );
+        }
+        exports.list("export {", &class_imports, "};");
+        imports.list(
+            "import {",
+            &class_imports,
+            &format!("}} from \"./{type_defs_name}\";"),
         );
 
-        let type_defs_name = format!("./{type_defs_name}");
-        let type_imports = if type_imports.is_empty() {
-            TokenStream::new()
-        } else {
-            quote! { import type { #(#type_imports),* } from #type_defs_name; }
-        };
-        let imports = quote! {
-            #type_imports
-            import { #(#class_imports),* } from #type_defs_name;
-        }
-        .to_string();
-
-        (type_defs, imports)
+        (exports.finish(), imports.finish())
     }
 }

@@ -192,7 +192,7 @@ dependencies = [
 
 [[package]]
 name = "dodo-bindgen"
-version = "2.0.0"
+version = "2.0.1"
 dependencies = [
  "dodo-bindgen-macros",
  "dodo-bindgen-rust-ir",
@@ -200,7 +200,7 @@ dependencies = [
 
 [[package]]
 name = "dodo-bindgen-cli"
-version = "2.0.0"
+version = "2.0.1"
 dependencies = [
  "cargo_metadata",
  "clap",
@@ -213,14 +213,11 @@ dependencies = [
 
 [[package]]
 name = "dodo-bindgen-codegen"
-version = "2.0.0"
+version = "2.0.1"
 dependencies = [
  "dodo-bindgen-rust-ir",
  "heck",
  "insta",
- "proc-macro2",
- "quote",
- "syn 3.0.9",
 ]
 
 [[package]]
@@ -232,7 +229,7 @@ dependencies = [
 
 [[package]]
 name = "dodo-bindgen-macros"
-version = "2.0.0"
+version = "2.0.1"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -241,7 +238,7 @@ dependencies = [
 
 [[package]]
 name = "dodo-bindgen-rust-ir"
-version = "2.0.0"
+version = "2.0.1"
 
 [[package]]
 name = "dyn-clone"

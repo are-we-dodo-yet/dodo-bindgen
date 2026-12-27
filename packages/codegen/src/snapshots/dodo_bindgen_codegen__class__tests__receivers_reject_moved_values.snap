@@ -2,41 +2,41 @@
 source: packages/codegen/src/class.rs
 expression: generate(items)
 ---
-// deno-lint-ignore-file
+// deno-fmt-ignore-file
+// deno-lint-ignore-file ban-unused-ignore no-unused-vars
 
 const __dodo_lib = new URL(
-  `./lib.${Deno.build.target}.${
-    ({ windows: "dll", darwin: "dylib" } as Record<string, string>)[
-      Deno.build.os
-    ] ?? "so"
-  }`,
-  import.meta.url,
+    `./lib.${Deno.build.target}.${({ windows: "dll", darwin: "dylib" } as Record<string, string>)[Deno.build.os] ?? "so"}`,
+    import.meta.url,
 );
 const { symbols } = Deno.dlopen(__dodo_lib, {
-  __dodo_crate_Encoder_drop: { parameters: ["pointer"], result: "void" },
-  __dodo_crate_Encoder_len: { parameters: ["pointer"], result: "pointer" },
-  __dodo_crate_Encoder_append_frame: {
-    parameters: ["pointer"],
-    result: "void",
-  },
-  __dodo_crate_Encoder_finish: { parameters: ["pointer"], result: "void" },
+    __dodo_crate_Encoder_drop: { parameters: ["pointer"], result: "void" },
+    __dodo_crate_Encoder_len: { parameters: ["pointer"], result: "pointer" },
+    __dodo_crate_Encoder_append_frame: {
+        parameters: ["pointer"],
+        result: "void",
+    },
+    __dodo_crate_Encoder_finish: { parameters: ["pointer"], result: "void" },
 });
 
 export class Encoder extends RustPrototype<Encoder> {
-  [Symbol.dispose]() {
-    __dodo_dispose(this, symbols.__dodo_crate_Encoder_drop);
-  }
-  len(): number {
-    using borrow = __dodo_borrow(this);
-    const out = symbols.__dodo_crate_Encoder_len(borrow.ptr);
-    return out! as number;
-  }
-  appendFrame() {
-    using borrow = __dodo_borrow_mut(this);
-    symbols.__dodo_crate_Encoder_append_frame(borrow.ptr);
-  }
-  finish() {
-    const ptr = this.take();
-    symbols.__dodo_crate_Encoder_finish(ptr);
-  }
+    [Symbol.dispose]() {
+        __dodo_dispose(this, symbols.__dodo_crate_Encoder_drop);
+    }
+
+    len(): number {
+        using borrow = __dodo_borrow(this);
+        const out = symbols.__dodo_crate_Encoder_len(borrow.ptr);
+        return out! as number;
+    }
+
+    appendFrame() {
+        using borrow = __dodo_borrow_mut(this);
+        symbols.__dodo_crate_Encoder_append_frame(borrow.ptr);
+    }
+
+    finish() {
+        const ptr = this.take();
+        symbols.__dodo_crate_Encoder_finish(ptr);
+    }
 }
