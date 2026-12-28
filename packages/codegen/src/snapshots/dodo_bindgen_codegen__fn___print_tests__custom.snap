@@ -2,17 +2,82 @@
 source: packages/codegen/src/fn_.rs
 expression: "print(func(vec![arg(custom(\"string\", \"`${{}}`.codePointAt(0)!\", \"''\"),\nAbi::U32,)],\ncustom(\"Float64Array<ArrayBuffer>\", \"\",\n\"__dodo_decode_vec({}, Float64Array)\",), Abi::Pointer,))"
 ---
-const __dodo_lib = new URL(
-    `./lib.${Deno.build.target}.${({ windows: "dll", darwin: "dylib" } as Record<string, string>)[Deno.build.os] ?? "so"}`,
-    import.meta.url,
-);
-const { symbols } = Deno.dlopen(__dodo_lib, {
+const __dodo_name = /* nix-library: lib */ 'lib';
+
+const __dodo_interface = {
     __dodo_crate_test_fn: {
         name: "__dodo_crate_test_fn_0123456789abcdef",
         parameters: ["u32"],
         result: "pointer",
     },
-});
+} as const;
+
+const symbols = {} as Deno.DynamicLibrary<typeof __dodo_interface>["symbols"];
+
+function __dodo_file_name(name: string, os: string): string {
+    switch (os) {
+        case "windows":
+            return `${name}.dll`;
+        case "darwin":
+            return `lib${name}.dylib`;
+        default:
+            return `lib${name}.so`;
+    }
+}
+
+function __dodo_paths(): string[] {
+    if (/^([a-z]:)?[\\/]/i.test(__dodo_name)) {
+        return [__dodo_name];
+    }
+    const file = __dodo_file_name(__dodo_name, Deno.build.os);
+    const dir = import.meta.dirname;
+    return dir ? [`${dir}/${file}`, file] : [file];
+}
+
+function __dodo_load(paths: (string | URL)[]) {
+    const meta = import.meta as ImportMeta & { snapshot?: { snapshotting?: boolean } };
+    if (meta.snapshot?.snapshotting) {
+        throw new Error(
+            `cannot load native library "${__dodo_name}" while a snapshot is being created, do not call it at the top level of a module`,
+        );
+    }
+    const tried: string[] = [];
+    for (const path of paths) {
+        let probe;
+        try {
+            probe = Deno.dlopen(path, {});
+        } catch (error) {
+            tried.push(`\n  ${path}: ${error instanceof Error ? error.message : error}`);
+            continue;
+        }
+        try {
+            const library = Deno.dlopen(path, __dodo_interface);
+            for (const key of Object.keys(__dodo_interface)) {
+                Object.defineProperty(symbols, key, { value: Reflect.get(library.symbols, key) });
+            }
+            return;
+        } catch (error) {
+            throw new Error(
+                `native library "${__dodo_name}" at ${path} does not match its bindings, they are from different versions: ${error instanceof Error ? error.message : error}`,
+                { cause: error },
+            );
+        } finally {
+            probe.close();
+        }
+    }
+    throw new Error(`could not load native library "${__dodo_name}", tried:${tried.join("")}`);
+}
+
+for (const key of Object.keys(__dodo_interface)) {
+    Object.defineProperty(symbols, key, {
+        configurable: true,
+        enumerable: true,
+        get() {
+            __dodo_load(__dodo_paths());
+            return Reflect.get(symbols, key);
+        },
+    });
+}
 
 export function testFn(arg_0: string): Float64Array<ArrayBuffer> {
     const out = symbols.__dodo_crate_test_fn(`${arg_0}`.codePointAt(0)!);

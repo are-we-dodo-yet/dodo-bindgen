@@ -24,13 +24,15 @@ pub struct Cli {
     pub debug: bool,
 
     /// Target triple to build for, may be repeated. Defaults to the host
-    /// target. Each library is copied next to the generated module as
-    /// `<lib>.<target>.<so|dylib|dll>`, matching `Deno.build.target`
+    /// target. Each library is copied next to the generated module under the
+    /// name the loader looks for: `lib<name>.so`, `lib<name>.dylib` or
+    /// `<name>.dll`, so there can be one target per operating system
     #[arg(short = 't', long = "target")]
     pub targets: Vec<String>,
 
-    /// Lazily load the generated module. Useful when the dylib will be
-    /// fetched/downloaded remotely.
+    /// Also export `load(path?)`, which opens the library before the first
+    /// call, from the given path or the usual places. Useful when the dylib
+    /// will be fetched/downloaded remotely.
     #[arg(short = 'l', long)]
     lazy: bool,
 

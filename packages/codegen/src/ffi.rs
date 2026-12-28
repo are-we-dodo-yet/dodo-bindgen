@@ -76,12 +76,6 @@ pub struct FfiLib {
     pub export: bool,
 }
 
-impl FfiLib {
-    pub fn file_name(lib_name: &str, target: &str, extension: &str) -> String {
-        format!("{lib_name}.{target}.{extension}")
-    }
-}
-
 /* -------------------------------------------------------------------------- */
 
 // MARK: print
@@ -147,6 +141,79 @@ impl FfiSymbol {
     }
 }
 
+const LOADER: &str = r#"
+function __dodo_file_name(name: string, os: string): string {
+    switch (os) {
+        case "windows":
+            return `${name}.dll`;
+        case "darwin":
+            return `lib${name}.dylib`;
+        default:
+            return `lib${name}.so`;
+    }
+}
+
+function __dodo_paths(): string[] {
+    if (/^([a-z]:)?[\\/]/i.test(__dodo_name)) {
+        return [__dodo_name];
+    }
+    const file = __dodo_file_name(__dodo_name, Deno.build.os);
+    const dir = import.meta.dirname;
+    return dir ? [`${dir}/${file}`, file] : [file];
+}
+
+function __dodo_load(paths: (string | URL)[]) {
+    const meta = import.meta as ImportMeta & { snapshot?: { snapshotting?: boolean } };
+    if (meta.snapshot?.snapshotting) {
+        throw new Error(
+            `cannot load native library "${__dodo_name}" while a snapshot is being created, do not call it at the top level of a module`,
+        );
+    }
+    const tried: string[] = [];
+    for (const path of paths) {
+        let probe;
+        try {
+            probe = Deno.dlopen(path, {});
+        } catch (error) {
+            tried.push(`\n  ${path}: ${error instanceof Error ? error.message : error}`);
+            continue;
+        }
+        try {
+            const library = Deno.dlopen(path, __dodo_interface);
+            for (const key of Object.keys(__dodo_interface)) {
+                Object.defineProperty(symbols, key, { value: Reflect.get(library.symbols, key) });
+            }
+            return;
+        } catch (error) {
+            throw new Error(
+                `native library "${__dodo_name}" at ${path} does not match its bindings, they are from different versions: ${error instanceof Error ? error.message : error}`,
+                { cause: error },
+            );
+        } finally {
+            probe.close();
+        }
+    }
+    throw new Error(`could not load native library "${__dodo_name}", tried:${tried.join("")}`);
+}
+
+for (const key of Object.keys(__dodo_interface)) {
+    Object.defineProperty(symbols, key, {
+        configurable: true,
+        enumerable: true,
+        get() {
+            __dodo_load(__dodo_paths());
+            return Reflect.get(symbols, key);
+        },
+    });
+}
+"#;
+
+const LAZY_LOADER: &str = r#"
+export function load(path?: string | URL) {
+    __dodo_load(path === undefined ? __dodo_paths() : [path]);
+}
+"#;
+
 impl FfiLib {
     pub fn print(&self) -> String {
         let FfiLib {
@@ -156,48 +223,30 @@ impl FfiLib {
             export,
         } = self;
 
-        let file_name = FfiLib::file_name(
-            lib_name,
-            "${Deno.build.target}",
-            "${({ windows: \"dll\", darwin: \"dylib\" } as Record<string, string>)[Deno.build.os] ?? \"so\"}",
-        );
-
         let mut printer = Printer::default();
-        printer.line("const __dodo_lib = new URL(");
+        printer.line(format!(
+            "const __dodo_name = /* nix-library: {lib_name} */ '{lib_name}';"
+        ));
+        printer.separate();
+        printer.line("const __dodo_interface = {");
         printer.indented(|printer| {
-            printer.line(format!("`./{file_name}`,"));
-            printer.line("import.meta.url,");
-        });
-        printer.line(");");
-
-        let symbols = |printer: &mut Printer| {
             for symbol in &interface.symbols {
                 symbol.print(printer);
             }
-        };
+        });
+        printer.line("} as const;");
+        printer.separate();
+        let export = if *export { "export " } else { "" };
+        printer.line(format!(
+            "{export}const symbols = {{}} as Deno.DynamicLibrary<typeof __dodo_interface>[\"symbols\"];"
+        ));
+
+        let mut out = printer.finish();
+        out.push_str(LOADER);
         if *lazy {
-            // [!TODO] refactor to a class?
-            printer.line("// deno-lint-ignore no-explicit-any");
-            printer.line("let symbols: any;");
-            printer.separate();
-            printer.line("export function load(path: string | URL = __dodo_lib) {");
-            printer.indented(|printer| {
-                printer.line("const { dlopen } = Deno;");
-                printer.line("const { symbols: symbols_ } = dlopen(path, {");
-                printer.indented(symbols);
-                printer.line("});");
-                printer.line("symbols = symbols_;");
-            });
-            printer.line("}");
-        } else {
-            let export = if *export { "export " } else { "" };
-            printer.line(format!(
-                "{export}const {{ symbols }} = Deno.dlopen(__dodo_lib, {{"
-            ));
-            printer.indented(symbols);
-            printer.line("});");
+            out.push_str(LAZY_LOADER);
         }
-        printer.finish()
+        out
     }
 }
 
@@ -230,9 +279,27 @@ mod tests {
             output: FfiType::U64,
             non_blocking: true,
         });
-        let eager = ffi_lib.print();
+        insta::assert_snapshot!(ffi_lib.print());
+    }
+
+    #[test]
+    fn lazy_only_adds_load() {
+        let mut ffi_lib = FfiLib {
+            lib_name: "lib".to_string(),
+            ..FfiLib::default()
+        };
+        let default = ffi_lib.print();
         ffi_lib.lazy = true;
-        let lazy = ffi_lib.print();
-        insta::assert_snapshot!(format!("{eager}\n{lazy}"));
+        assert_eq!(ffi_lib.print(), format!("{default}{LAZY_LOADER}"));
+    }
+
+    #[test]
+    fn library_name_follows_its_marker() {
+        let ffi_lib = FfiLib {
+            lib_name: "watch".to_string(),
+            ..FfiLib::default()
+        };
+        let marked = "const __dodo_name = /* nix-library: watch */ 'watch';\n";
+        assert!(ffi_lib.print().starts_with(marked));
     }
 }

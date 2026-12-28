@@ -8,4 +8,4 @@ First, make sure you have already [installed `deno-bindgen2-cli`](../../README.m
 
 Then run `deno-bindgen2` from this directory to generate the FFI bindings
 
-Finally, run `deno test --allow-ffi ./example.ts`
+Finally, run `deno test --allow-all ./example.ts ./loading.test.ts`

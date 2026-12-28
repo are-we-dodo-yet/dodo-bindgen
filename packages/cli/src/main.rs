@@ -1,8 +1,9 @@
+use std::collections::HashSet;
 use std::fs::{self, File, create_dir_all};
 use std::io::{self, Write};
 use std::path::Path;
 
-use dodo_bindgen_codegen::{FfiLib, TsModule};
+use dodo_bindgen_codegen::TsModule;
 
 mod cargo;
 mod interface;
@@ -59,20 +60,23 @@ fn main() -> Result<()> {
     };
 
     let mut items = None;
+    let mut copied = HashSet::new();
     for target in targets {
         let dylib_path = Cargo::build(&metadata.pkg_name, args.profile(), target);
         if items.is_none() {
             items = Some(meta_reader::read(&dylib_path));
         }
 
-        let target = target
-            .map(str::to_string)
-            .unwrap_or_else(Cargo::host_target);
-        let extension = dylib_path
-            .extension()
-            .and_then(|extension| extension.to_str())
-            .expect("library artifact has no extension");
-        let destination = out_path.join(FfiLib::file_name(&metadata.lib_name, &target, extension));
+        let destination = out_path.join(
+            dylib_path
+                .file_name()
+                .expect("library artifact has no file name"),
+        );
+        assert!(
+            copied.insert(destination.clone()),
+            "several targets produce `{}`, build them into separate directories with `--output`",
+            destination.display()
+        );
         write_atomic(&destination, |file| {
             io::copy(&mut File::open(&dylib_path)?, file)?;
             file.set_permissions(fs::metadata(&dylib_path)?.permissions())

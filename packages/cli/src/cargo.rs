@@ -58,19 +58,6 @@ impl Cargo {
         }
     }
 
-    pub fn host_target() -> String {
-        let rustc = std::env::var("RUSTC").unwrap_or_else(|_| "rustc".to_string());
-        let output = Command::new(&rustc)
-            .arg("-vV")
-            .output()
-            .unwrap_or_else(|err| panic!("failed to run `{rustc} -vV`: {err}"));
-        String::from_utf8_lossy(&output.stdout)
-            .lines()
-            .find_map(|line| line.strip_prefix("host: "))
-            .map(str::to_string)
-            .unwrap_or_else(|| panic!("`{rustc} -vV` did not report a host target"))
-    }
-
     pub fn build(pkg_name: &str, profile: &str, target: Option<&str>) -> PathBuf {
         let mut cmd = Command::new("cargo");
         cmd
