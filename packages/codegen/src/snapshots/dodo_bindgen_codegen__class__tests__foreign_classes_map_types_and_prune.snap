@@ -10,9 +10,21 @@ const __dodo_lib = new URL(
     import.meta.url,
 );
 const { symbols } = Deno.dlopen(__dodo_lib, {
-    __dodo_crate_RustString_drop: { parameters: ["pointer"], result: "void" },
-    __dodo_crate_echo: { parameters: ["pointer"], result: "void" },
-    __dodo_crate_RustString_new: { parameters: [], result: "pointer" },
+    __dodo_crate_RustString_drop: {
+        name: "__dodo_crate_RustString_drop_0123456789abcdef",
+        parameters: ["pointer"],
+        result: "void",
+    },
+    __dodo_crate_echo: {
+        name: "__dodo_crate_echo_0123456789abcdef",
+        parameters: ["pointer"],
+        result: "void",
+    },
+    __dodo_crate_RustString_new: {
+        name: "__dodo_crate_RustString_new_0123456789abcdef",
+        parameters: [],
+        result: "pointer",
+    },
 });
 
 export class RustString extends RustPrototype<RustString> {

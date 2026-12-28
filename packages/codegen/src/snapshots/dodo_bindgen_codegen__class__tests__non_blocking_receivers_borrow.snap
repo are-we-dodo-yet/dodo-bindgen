@@ -10,18 +10,25 @@ const __dodo_lib = new URL(
     import.meta.url,
 );
 const { symbols } = Deno.dlopen(__dodo_lib, {
-    __dodo_crate_Decoder_drop: { parameters: ["pointer"], result: "void" },
+    __dodo_crate_Decoder_drop: {
+        name: "__dodo_crate_Decoder_drop_0123456789abcdef",
+        parameters: ["pointer"],
+        result: "void",
+    },
     __dodo_crate_Decoder_next: {
+        name: "__dodo_crate_Decoder_next_0123456789abcdef",
         parameters: ["pointer"],
         result: "void",
         nonblocking: true,
     },
     __dodo_crate_Decoder_seek: {
+        name: "__dodo_crate_Decoder_seek_0123456789abcdef",
         parameters: ["pointer"],
         result: "void",
         nonblocking: true,
     },
     __dodo_crate_Decoder_finish: {
+        name: "__dodo_crate_Decoder_finish_0123456789abcdef",
         parameters: ["pointer"],
         result: "void",
         nonblocking: true,

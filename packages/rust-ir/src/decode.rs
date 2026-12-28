@@ -182,6 +182,7 @@ impl<'a> Reader<'a> {
     fn func(&mut self) -> Result<ItemFn, DecodeError> {
         let name = self.str()?;
         let symbol = self.str()?;
+        let link_name = self.str()?;
         let doc = self.str()?;
         let flags = self.u8()?;
         let argc = self.u8()?;
@@ -199,6 +200,7 @@ impl<'a> Reader<'a> {
         Ok(ItemFn {
             name,
             symbol,
+            link_name,
             doc,
             non_blocking: flags & tag::flag::NON_BLOCKING != 0,
             inputs,
@@ -229,6 +231,7 @@ impl<'a> Reader<'a> {
                 module_path: self.str()?,
                 name: self.str()?,
                 drop_symbol: self.str()?,
+                drop_link_name: self.str()?,
                 doc: self.str()?,
                 ty: self.ty()?,
             }),
@@ -244,11 +247,13 @@ impl<'a> Reader<'a> {
                 let symbols = (0..count)
                     .map(|_| {
                         let name = self.str()?;
+                        let link_name = self.str()?;
                         let argc = self.u8()?;
                         let inputs = (0..argc).map(|_| self.abi()).collect::<Result<_, _>>()?;
                         let output = self.abi()?;
                         Ok(HelperSymbol {
                             name,
+                            link_name,
                             inputs,
                             output,
                         })

@@ -35,7 +35,6 @@ impl RawJsVec {
     }
 }
 
-#[unsafe(no_mangle)]
 pub(crate) extern "C" fn __dodo_js_free(raw: *mut RawJsVec) {
     let raw = unsafe { Box::from_raw(raw) };
     unsafe { (raw.drop)(raw.ptr, raw.len, raw.cap) };

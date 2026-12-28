@@ -10,9 +10,21 @@ const __dodo_lib = new URL(
     import.meta.url,
 );
 const { symbols } = Deno.dlopen(__dodo_lib, {
-    __dodo_crate_Counter_drop: { parameters: ["pointer"], result: "void" },
-    __dodo_crate_Counter_new: { parameters: ["u32"], result: "pointer" },
-    __dodo_crate_Counter_fork: { parameters: ["pointer"], result: "pointer" },
+    __dodo_crate_Counter_drop: {
+        name: "__dodo_crate_Counter_drop_0123456789abcdef",
+        parameters: ["pointer"],
+        result: "void",
+    },
+    __dodo_crate_Counter_new: {
+        name: "__dodo_crate_Counter_new_0123456789abcdef",
+        parameters: ["u32"],
+        result: "pointer",
+    },
+    __dodo_crate_Counter_fork: {
+        name: "__dodo_crate_Counter_fork_0123456789abcdef",
+        parameters: ["pointer"],
+        result: "pointer",
+    },
 });
 
 export class Counter extends RustPrototype<Counter> {

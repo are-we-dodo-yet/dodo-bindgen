@@ -369,6 +369,7 @@ mod tests {
             .str("")
             .str("")
             .str("")
+            .str("")
             .u8(0)
             .u8(0)
             .concat(T::META)

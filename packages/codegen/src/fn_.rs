@@ -43,6 +43,7 @@ impl ItemFnExt for ItemFn {
 
         module.ffi_lib.interface.push_fn(FfiFunction {
             ident: ffi_ident.clone(),
+            link_name: self.link_name,
             inputs: ffi_inputs,
             output: FfiType::from(self.output_abi),
             non_blocking: self.non_blocking,
@@ -279,6 +280,7 @@ mod print_tests {
         ItemFn {
             name: "test_fn".to_string(),
             symbol: "__dodo_crate_test_fn".to_string(),
+            link_name: "__dodo_crate_test_fn_0123456789abcdef".to_string(),
             doc: String::new(),
             non_blocking: false,
             inputs,

@@ -10,13 +10,26 @@ const __dodo_lib = new URL(
     import.meta.url,
 );
 const { symbols } = Deno.dlopen(__dodo_lib, {
-    __dodo_crate_Encoder_drop: { parameters: ["pointer"], result: "void" },
-    __dodo_crate_Encoder_len: { parameters: ["pointer"], result: "pointer" },
-    __dodo_crate_Encoder_append_frame: {
+    __dodo_crate_Encoder_drop: {
+        name: "__dodo_crate_Encoder_drop_0123456789abcdef",
         parameters: ["pointer"],
         result: "void",
     },
-    __dodo_crate_Encoder_finish: { parameters: ["pointer"], result: "void" },
+    __dodo_crate_Encoder_len: {
+        name: "__dodo_crate_Encoder_len_0123456789abcdef",
+        parameters: ["pointer"],
+        result: "pointer",
+    },
+    __dodo_crate_Encoder_append_frame: {
+        name: "__dodo_crate_Encoder_append_frame_0123456789abcdef",
+        parameters: ["pointer"],
+        result: "void",
+    },
+    __dodo_crate_Encoder_finish: {
+        name: "__dodo_crate_Encoder_finish_0123456789abcdef",
+        parameters: ["pointer"],
+        result: "void",
+    },
 });
 
 export class Encoder extends RustPrototype<Encoder> {

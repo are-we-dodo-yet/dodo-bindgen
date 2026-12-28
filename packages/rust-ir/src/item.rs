@@ -16,6 +16,7 @@ pub enum Item {
 pub struct ItemFn {
     pub name: String,
     pub symbol: String,
+    pub link_name: String,
     pub doc: String,
     pub non_blocking: bool,
     pub inputs: Vec<Arg>,
@@ -50,6 +51,7 @@ pub struct ItemClass {
     pub module_path: String,
     pub name: String,
     pub drop_symbol: String,
+    pub drop_link_name: String,
     pub doc: String,
     pub ty: Type,
 }
@@ -71,6 +73,7 @@ pub struct ItemHelper {
 #[derive(Clone, Debug, PartialEq)]
 pub struct HelperSymbol {
     pub name: String,
+    pub link_name: String,
     pub inputs: Vec<Abi>,
     pub output: Abi,
 }

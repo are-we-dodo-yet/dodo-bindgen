@@ -77,6 +77,7 @@ mod tests {
             module_path: "crate".to_string(),
             name: name.to_string(),
             drop_symbol: format!("__dodo_crate_{name}_drop"),
+            drop_link_name: format!("__dodo_crate_{name}_drop_0123456789abcdef"),
             doc: String::new(),
             ty,
         })
@@ -89,6 +90,7 @@ mod tests {
             func: ItemFn {
                 name: name.to_string(),
                 symbol: format!("__dodo_crate_{class}_{name}"),
+                link_name: format!("__dodo_crate_{class}_{name}_0123456789abcdef"),
                 doc: String::new(),
                 non_blocking: false,
                 inputs,
@@ -140,6 +142,7 @@ mod tests {
         Item::Fn(ItemFn {
             name: "echo".to_string(),
             symbol: "__dodo_crate_echo".to_string(),
+            link_name: "__dodo_crate_echo_0123456789abcdef".to_string(),
             doc: String::new(),
             non_blocking: false,
             inputs: vec![arg(ty, Abi::Pointer)],
@@ -177,6 +180,55 @@ mod tests {
             echo(Type::Box(Box::new(Type::String))),
         ];
         insta::assert_snapshot!(generate(items));
+    }
+
+    #[test]
+    fn emits_used_and_runtime_helpers() {
+        let helper = |id: &str, runtime: bool, code: &str, symbols: Vec<HelperSymbol>| {
+            Item::Helper(ItemHelper {
+                id: id.to_string(),
+                runtime,
+                code: code.to_string(),
+                symbols,
+            })
+        };
+        let free = |id: &str| HelperSymbol {
+            name: "__dodo_free".to_string(),
+            link_name: format!("__dodo_crate_{id}___dodo_free_0123456789abcdef"),
+            inputs: vec![Abi::Pointer],
+            output: Abi::Void,
+        };
+        let items = vec![
+            helper(
+                "runtime",
+                true,
+                "abstract class RustPrototype<T> {}",
+                vec![free("runtime")],
+            ),
+            helper(
+                "encode",
+                false,
+                "function encode(value: string) {\n    return value;\n}",
+                vec![free("encode")],
+            ),
+            helper("unused", false, "function unused() {}", vec![]),
+            echo(Type::Custom {
+                ts_type: "string".to_string(),
+                to_rust: "encode({})".to_string(),
+                from_rust: String::new(),
+                helper: "encode".to_string(),
+            }),
+        ];
+        insta::assert_snapshot!(generate(items));
+    }
+
+    #[test]
+    #[should_panic(expected = "`__dodo_crate_Gate_drop` is defined more than once")]
+    fn clashing_symbols_are_rejected() {
+        generate(vec![
+            class("Gate", object("Gate")),
+            method("Gate", "drop", Receiver::Static, vec![], Type::Void),
+        ]);
     }
 
     #[test]

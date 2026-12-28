@@ -10,8 +10,13 @@ const __dodo_lib = new URL(
     import.meta.url,
 );
 const { symbols } = Deno.dlopen(__dodo_lib, {
-    __dodo_crate_CustomType_drop: { parameters: ["pointer"], result: "void" },
+    __dodo_crate_CustomType_drop: {
+        name: "__dodo_crate_CustomType_drop_0123456789abcdef",
+        parameters: ["pointer"],
+        result: "void",
+    },
     __dodo_crate_CustomType_test_fn: {
+        name: "__dodo_crate_CustomType_test_fn_0123456789abcdef",
         parameters: ["pointer"],
         result: "void",
     },

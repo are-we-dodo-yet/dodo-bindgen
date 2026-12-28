@@ -33,6 +33,7 @@ pub enum FfiType {
 #[derive(Clone, Debug, PartialEq)]
 pub struct FfiFunction {
     pub ident: String,
+    pub link_name: String,
     pub inputs: Vec<FfiType>,
     pub output: FfiType,
     pub non_blocking: bool, /* [!ISSUE] how to prevent data races and enforce integrity
@@ -53,6 +54,13 @@ pub struct FfiInterface {
 
 impl FfiInterface {
     pub fn push_fn(&mut self, ffi_function: FfiFunction) {
+        for FfiSymbol::Function(existing) in &self.symbols {
+            assert!(
+                existing.ident != ffi_function.ident,
+                "symbol `{}` is defined more than once, rename one of the items",
+                existing.ident
+            );
+        }
         self.symbols.push(FfiSymbol::Function(ffi_function));
     }
     pub fn append(&mut self, other: &mut FfiInterface) {
@@ -107,6 +115,7 @@ impl FfiFunction {
     fn print(&self, printer: &mut Printer) {
         let FfiFunction {
             ident,
+            link_name,
             inputs,
             output,
             non_blocking,
@@ -119,6 +128,7 @@ impl FfiFunction {
             .collect();
 
         let mut fields = vec![
+            format!("name: \"{link_name}\""),
             format!("parameters: [{}]", inputs.join(", ")),
             format!("result: \"{output}\""),
         ];
@@ -208,12 +218,14 @@ mod tests {
         };
         ffi_lib.interface.push_fn(FfiFunction {
             ident: "some_symbol".to_string(),
+            link_name: "some_symbol_0123456789abcdef".to_string(),
             inputs: vec![FfiType::Pointer, FfiType::U8],
             output: FfiType::Void,
             non_blocking: false,
         });
         ffi_lib.interface.push_fn(FfiFunction {
             ident: "slow_symbol".to_string(),
+            link_name: "slow_symbol_0123456789abcdef".to_string(),
             inputs: vec![FfiType::Buffer],
             output: FfiType::U64,
             non_blocking: true,

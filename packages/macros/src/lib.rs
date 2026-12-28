@@ -1,4 +1,4 @@
-use proc_macro2::{Group, Span, TokenStream, TokenTree};
+use proc_macro2::{Delimiter, Group, Span, TokenStream, TokenTree};
 use quote::{format_ident, quote, quote_spanned};
 use syn::ext::IdentExt;
 use syn::punctuated::Punctuated;
@@ -86,7 +86,13 @@ fn expand_helper(args: HelperArgs) -> Result<TokenStream> {
         quote!(0)
     };
 
-    let mut checks = Vec::new();
+    let suffix = if id.is_empty() {
+        short_hash(&quote!(#code).to_string())
+    } else {
+        id.clone()
+    };
+
+    let mut exports = Vec::new();
     let mut symbols = Vec::new();
     for sig in &args.symbols {
         let name = &sig.ident;
@@ -105,11 +111,29 @@ fn expand_helper(args: HelperArgs) -> Result<TokenStream> {
             ReturnType::Type(_, ty) => with_static_lifetimes(ty),
         };
         let argc = inputs.len() as u8;
-        checks.push(quote_spanned! {sig.span()=>
-            const _: unsafe extern "C" fn(#(#inputs),*) -> #output = #name;
+        let link_name = format_ident!(
+            "__dodo_{}_{}_{}_{}",
+            crate_name(),
+            suffix,
+            name_str,
+            signature_hash(false, &inputs, &output)
+        );
+        let link_name_str = link_name.to_string();
+        let args: Vec<Ident> = (0..inputs.len()).map(|i| format_ident!("arg{i}")).collect();
+        exports.push(quote_spanned! {sig.span()=>
+            const _: () = {
+                const _: unsafe extern "C" fn(#(#inputs),*) -> #output = #name;
+                #[doc(hidden)]
+                #[unsafe(no_mangle)]
+                #[allow(non_snake_case, unused_unsafe)]
+                unsafe extern "C" fn #link_name(#(#args: #inputs),*) -> #output {
+                    unsafe { #name(#(#args),*) }
+                }
+            };
         });
         symbols.push(quote! {
             .str(#name_str)
+            .str(#link_name_str)
             .u8(#argc)
             #(.u8(<#inputs as #p::AbiType>::ABI))*
             .u8(<#output as #p::AbiType>::ABI)
@@ -117,11 +141,6 @@ fn expand_helper(args: HelperArgs) -> Result<TokenStream> {
     }
     let count = symbols.len() as u8;
 
-    let suffix = if id.is_empty() {
-        short_hash(&quote!(#code).to_string())
-    } else {
-        id.clone()
-    };
     let meta_symbol = format_ident!("DODO_META_{}_HELPER_{}", crate_name(), suffix);
     let header = header(quote!(HELPER));
     let export = export_static(
@@ -137,7 +156,7 @@ fn expand_helper(args: HelperArgs) -> Result<TokenStream> {
     );
 
     Ok(quote! {
-        #(#checks)*
+        #(#exports)*
         #export
     })
 }
@@ -278,6 +297,55 @@ fn short_hash(value: &str) -> String {
         (hash ^ byte as u64).wrapping_mul(0x100000001b3)
     });
     format!("{hash:016x}")
+}
+
+fn push_tokens(tokens: TokenStream, out: &mut String) {
+    for tree in tokens {
+        match tree {
+            TokenTree::Group(group) => {
+                let (open, close) = match group.delimiter() {
+                    Delimiter::Parenthesis => ("( ", ") "),
+                    Delimiter::Bracket => ("[ ", "] "),
+                    Delimiter::Brace => ("{ ", "} "),
+                    Delimiter::None => ("", ""),
+                };
+                out.push_str(open);
+                push_tokens(group.stream(), out);
+                out.push_str(close);
+            },
+            tree => {
+                out.push_str(&tree.to_string());
+                out.push(' ');
+            },
+        }
+    }
+}
+
+const SIGNATURE_VERSION: u32 = 1;
+
+fn signature_hash<'a>(
+    non_blocking: bool,
+    inputs: impl IntoIterator<Item = &'a Type>,
+    output: &Type,
+) -> String {
+    let mut signature = format!("dodo-bindgen {SIGNATURE_VERSION}\n");
+    if non_blocking {
+        signature.push_str("non_blocking\n");
+    }
+    for input in inputs {
+        signature.push_str("in ");
+        push_tokens(quote!(#input), &mut signature);
+        signature.push('\n');
+    }
+    signature.push_str("out ");
+    push_tokens(quote!(#output), &mut signature);
+    signature.push('\n');
+    short_hash(&signature)
+}
+
+fn drop_link_name(drop_symbol: &Ident, self_ty: &Type) -> Ident {
+    let hash = signature_hash(false, [self_ty], &parse_quote!(()));
+    format_ident!("{drop_symbol}_{hash}")
 }
 
 struct StaticLifetimes;
@@ -450,6 +518,13 @@ impl ExportSig {
         visitor.visit_type_mut(&mut self.output);
     }
 
+    fn link_name(&self, symbol: &Ident, non_blocking: bool) -> Ident {
+        let receiver = self.receiver.iter().map(|(_, ty)| ty);
+        let params = self.params.iter().flatten().map(|param| &param.ty);
+        let hash = signature_hash(non_blocking, receiver.chain(params), &self.output);
+        format_ident!("{symbol}_{hash}")
+    }
+
     fn receiver_tag(&self) -> TokenStream {
         let p = private();
         match self.receiver {
@@ -460,8 +535,9 @@ impl ExportSig {
         }
     }
 
-    fn shim(&self, symbol: &Ident, callee: TokenStream) -> TokenStream {
+    fn shim(&self, symbol: &Ident, non_blocking: bool, callee: TokenStream) -> TokenStream {
         let p = private();
+        let link_name = self.link_name(symbol, non_blocking);
         let mut params = Vec::new();
         let mut args = Vec::new();
         if let Some((_, ty)) = &self.receiver {
@@ -484,7 +560,7 @@ impl ExportSig {
             #[doc(hidden)]
             #[unsafe(no_mangle)]
             #[allow(non_snake_case, unused_unsafe, clippy::not_unsafe_ptr_arg_deref)]
-            extern "C" fn #symbol(#(#params),*) -> #output_abi {
+            extern "C" fn #link_name(#(#params),*) -> #output_abi {
                 unsafe { #lower(#callee(#(#args),*)) }
             }
         }
@@ -492,6 +568,7 @@ impl ExportSig {
 
     fn meta(&self, name: &str, symbol: &Ident, doc: &str, non_blocking: bool) -> TokenStream {
         let p = private();
+        let link_name = self.link_name(symbol, non_blocking).to_string();
         let symbol = symbol.to_string();
         let flags = if non_blocking {
             quote!(#p::tag::flag::NON_BLOCKING)
@@ -524,6 +601,7 @@ impl ExportSig {
             #p::MetaBuf::new()
                 .str(#name)
                 .str(#symbol)
+                .str(#link_name)
                 .str(#doc)
                 .u8(#flags)
                 .u8(#argc)
@@ -554,15 +632,23 @@ fn export_static(meta_symbol: &Ident, meta: TokenStream) -> TokenStream {
     }
 }
 
-fn class_meta(name: &str, drop_symbol: &Ident, doc: &str, self_ty: &TokenStream) -> TokenStream {
+fn class_meta(
+    name: &str,
+    drop_symbol: &Ident,
+    drop_link_name: &Ident,
+    doc: &str,
+    self_ty: &Type,
+) -> TokenStream {
     let p = private();
     let header = header(quote!(CLASS));
     let drop_symbol = drop_symbol.to_string();
+    let drop_link_name = drop_link_name.to_string();
     quote! {
         #header
             .str(::core::module_path!())
             .str(#name)
             .str(#drop_symbol)
+            .str(#drop_link_name)
             .str(#doc)
             .concat(<#self_ty as #p::Describe>::META)
     }
@@ -597,7 +683,7 @@ fn expand_fn(opts: &Options, item: syn::ItemFn) -> Result<TokenStream> {
     let symbol = format_ident!("__dodo_{}_{}", crate_name, name);
     let meta_symbol = format_ident!("DODO_META_{}_FN_{}", crate_name, name);
 
-    let shim = sig.shim(&symbol, quote!(#ident));
+    let shim = sig.shim(&symbol, opts.non_blocking, quote!(#ident));
     let header = header(quote!(FN));
     let meta = sig.meta(&name, &symbol, &doc_string(&item.attrs), opts.non_blocking);
     let export = export_static(&meta_symbol, quote!(#header.concat(#meta)));
@@ -777,7 +863,11 @@ fn expand_impl(opts: &Options, mut item: ItemImpl) -> Result<TokenStream> {
         let meta_symbol =
             format_ident!("DODO_META_{}_METHOD_{}_{}", crate_name, class, method.name);
 
-        shims.push(method.sig.shim(&symbol, quote!(Self::#ident)));
+        shims.push(
+            method
+                .sig
+                .shim(&symbol, method.opts.non_blocking, quote!(Self::#ident)),
+        );
         let meta = method_meta(&class, &method, &symbol);
         consts.push(quote! {
             #[doc(hidden)]
@@ -848,11 +938,11 @@ fn expand_foreign_impl(opts: &Options, mut item: ItemImpl) -> Result<TokenStream
         let symbol = format_ident!("__dodo_{}_{}_{}", crate_name, class, method.name);
         let meta_symbol =
             format_ident!("DODO_META_{}_METHOD_{}_{}", crate_name, class, method.name);
-        shims.push(
-            method
-                .sig
-                .shim(&symbol, quote!(<#self_ty as __DodoForeign>::#ident)),
-        );
+        shims.push(method.sig.shim(
+            &symbol,
+            method.opts.non_blocking,
+            quote!(<#self_ty as __DodoForeign>::#ident),
+        ));
         exports.push(export_static(
             &meta_symbol,
             method_meta(&class, &method, &symbol),
@@ -860,14 +950,16 @@ fn expand_foreign_impl(opts: &Options, mut item: ItemImpl) -> Result<TokenStream
     }
 
     let drop_symbol = format_ident!("__dodo_{}_{}_drop", crate_name, class);
+    let drop_link_name = drop_link_name(&drop_symbol, &self_ty);
     let class_symbol = format_ident!("DODO_META_{}_CLASS_{}", crate_name, class);
     let class_export = export_static(
         &class_symbol,
         class_meta(
             &class,
             &drop_symbol,
+            &drop_link_name,
             &doc_string(&item.attrs),
-            &quote!(#self_ty),
+            &self_ty,
         ),
     );
     let ts = ts_export(&class, opts.ts.as_ref());
@@ -888,7 +980,7 @@ fn expand_foreign_impl(opts: &Options, mut item: ItemImpl) -> Result<TokenStream
             #[doc(hidden)]
             #[unsafe(no_mangle)]
             #[allow(non_snake_case)]
-            extern "C" fn #drop_symbol(this: <#self_ty as #p::Lift>::Abi) {
+            extern "C" fn #drop_link_name(this: <#self_ty as #p::Lift>::Abi) {
                 ::core::mem::drop(unsafe { <#self_ty as #p::Lift>::lift(this) });
             }
 
@@ -914,10 +1006,18 @@ fn expand_object(
     let crate_name = crate_name();
     let name = ident.unraw().to_string();
     let drop_symbol = format_ident!("__dodo_{}_{}_drop", crate_name, name);
+    let self_ty: Type = parse_quote!(#ident);
+    let drop_link_name = drop_link_name(&drop_symbol, &self_ty);
     let meta_symbol = format_ident!("DODO_META_{}_CLASS_{}", crate_name, name);
     let export = export_static(
         &meta_symbol,
-        class_meta(&name, &drop_symbol, &doc_string(attrs), &quote!(#ident)),
+        class_meta(
+            &name,
+            &drop_symbol,
+            &drop_link_name,
+            &doc_string(attrs),
+            &self_ty,
+        ),
     );
     let ts = ts_export(&name, opts.ts.as_ref());
 
@@ -948,11 +1048,68 @@ fn expand_object(
         #[doc(hidden)]
         #[unsafe(no_mangle)]
         #[allow(non_snake_case)]
-        extern "C" fn #drop_symbol(this: *mut #ident) {
+        extern "C" fn #drop_link_name(this: *mut #ident) {
             ::core::mem::drop(unsafe { #p::lift_handle(this) });
         }
 
         #export
         #ts
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn hash(sig: &str) -> String {
+        let mut sig: Signature = syn::parse_str(sig).unwrap();
+        let non_blocking = sig.asyncness.take().is_some();
+        let link_name = ExportSig::parse(&sig, true)
+            .unwrap()
+            .link_name(&format_ident!("symbol"), non_blocking)
+            .to_string();
+        link_name.strip_prefix("symbol_").unwrap().to_string()
+    }
+
+    #[test]
+    fn signature_hash_is_stable() {
+        assert_eq!(
+            hash("fn f(a: u32, b: &mut [u8]) -> Vec<u8>"),
+            "50759e66edfd017d"
+        );
+        assert_eq!(hash("fn f()"), "7b991f200aef69b7");
+    }
+
+    #[test]
+    fn signature_hash_ignores_what_js_does_not_see() {
+        let base = hash("fn f(a: &str, b: u32) -> String");
+        assert_eq!(base, hash("fn g(x: &str, y: u32) -> String"));
+        assert_eq!(base, hash("fn f<'a>(a: &'a str, b: u32) -> String"));
+        assert_eq!(base, hash("fn f(a: &str, unit: (), b: u32) -> String"));
+        assert_eq!(hash("fn f()"), hash("fn f() -> ()"));
+    }
+
+    #[test]
+    fn signature_hash_sees_changes() {
+        let signatures = [
+            "fn f(a: u32, b: u8) -> u32",
+            "fn f(a: u8, b: u32) -> u32",
+            "fn f(a: u32) -> u32",
+            "fn f(a: u32, b: u8)",
+            "fn f(a: u32, b: u8) -> u64",
+            "fn f(a: u32, b: &u8) -> u32",
+            "fn f(a: u32, b: &mut u8) -> u32",
+            "fn f(a: u32, b: Vec<u8>) -> u32",
+            "fn f(a: u32, b: Vec<u16>) -> u32",
+            "fn f(a: u32, b: [u8; 4]) -> u32",
+            "fn f(a: u32, b: [u8; 8]) -> u32",
+            "async fn f(a: u32, b: u8) -> u32",
+            "fn f(self, b: u8) -> u32",
+            "fn f(&self, b: u8) -> u32",
+            "fn f(&mut self, b: u8) -> u32",
+        ];
+        let hashes: std::collections::HashSet<String> =
+            signatures.iter().map(|sig| hash(sig)).collect();
+        assert_eq!(hashes.len(), signatures.len());
+    }
 }

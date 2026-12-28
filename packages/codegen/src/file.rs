@@ -155,12 +155,14 @@ impl TsModule {
         for ItemClass {
             name,
             drop_symbol,
+            drop_link_name,
             ty,
             ..
         } in classes.into_iter().filter(|class| is_kept(&class.name))
         {
             self.ffi_lib.interface.push_fn(FfiFunction {
                 ident: drop_symbol.clone(),
+                link_name: drop_link_name,
                 inputs: vec![FfiType::Pointer],
                 output: FfiType::Void,
                 non_blocking: false,
@@ -225,6 +227,7 @@ impl TsModule {
                 if !exists {
                     self.ffi_lib.interface.push_fn(FfiFunction {
                         ident: symbol.name,
+                        link_name: symbol.link_name,
                         inputs: symbol.inputs.into_iter().map(FfiType::from).collect(),
                         output: FfiType::from(symbol.output),
                         non_blocking: false,

@@ -1,4 +1,4 @@
-pub const SCHEMA_VERSION: u8 = 1;
+pub const SCHEMA_VERSION: u8 = 2;
 
 pub mod kind {
     pub const FN: u8 = 1;

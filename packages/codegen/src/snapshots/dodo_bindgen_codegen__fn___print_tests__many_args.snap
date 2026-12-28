@@ -8,6 +8,7 @@ const __dodo_lib = new URL(
 );
 const { symbols } = Deno.dlopen(__dodo_lib, {
     __dodo_crate_test_fn: {
+        name: "__dodo_crate_test_fn_0123456789abcdef",
         parameters: ["pointer", "pointer", "pointer", "pointer"],
         result: "void",
     },
