@@ -66,6 +66,9 @@ fn main() -> Result<()> {
         if items.is_none() {
             items = Some(meta_reader::read(&dylib_path));
         }
+        if args.js_only {
+            break;
+        }
 
         let destination = out_path.join(
             dylib_path

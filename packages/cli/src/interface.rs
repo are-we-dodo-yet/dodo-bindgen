@@ -30,6 +30,12 @@ pub struct Cli {
     #[arg(short = 't', long = "target")]
     pub targets: Vec<String>,
 
+    /// Write only the TypeScript, without copying the library. The crate is
+    /// still built, for the first target, because the signatures are read from
+    /// the library
+    #[arg(long)]
+    pub js_only: bool,
+
     /// Also export `load(path?)`, which opens the library before the first
     /// call, from the given path or the usual places. Useful when the dylib
     /// will be fetched/downloaded remotely.
