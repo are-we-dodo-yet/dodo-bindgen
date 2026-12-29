@@ -8,13 +8,13 @@ description = "An FFI bindings generator for Dodo"
 readme = "README.md"
 repository = "https://github.com/are-we-dodo-yet/dodo-bindgen/"
 license = "MIT"
-version = "2.0.1"
+version = "2.0.2"
 
 [workspace.dependencies]
-dodo-bindgen = { version = "2.0.0", path = "packages/core" }
-dodo-bindgen-rust-ir = { version = "2.0.0", path = "packages/rust-ir" }
-dodo-bindgen-codegen = { version = "2.0.0", path = "packages/codegen" }
-dodo-bindgen-macros = { version = "2.0.0", path = "packages/macros" }
+dodo-bindgen = { version = "2.0.2", path = "packages/core" }
+dodo-bindgen-rust-ir = { version = "2.0.2", path = "packages/rust-ir" }
+dodo-bindgen-codegen = { version = "2.0.2", path = "packages/codegen" }
+dodo-bindgen-macros = { version = "2.0.2", path = "packages/macros" }
 
 proc-macro2 = "1"
 quote = "1"
